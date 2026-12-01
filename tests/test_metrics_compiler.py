@@ -19,15 +19,6 @@ def perfect_result(program, row):
     return {"decisions": decisions, "synthetic": True, "cache_hit": False, "latency_ms": 1}
 
 
-def test_perfect_objective_and_metrics(program, splits):
-    row = splits["train"][0]
-    result = perfect_result(program, row)
-    assert example_quality(program, row, result) == 1
-    report = report_from_results(program, [row], [result])
-    assert report["decisions"]["department"]["brier"] == 0
-    assert report["decisions"]["frustration"]["mae"] == 0
-
-
 def test_binary_probability_quality_is_smooth(program, splits):
     row = splits["train"][0]
     result = perfect_result(program, row)
@@ -38,16 +29,21 @@ def test_binary_probability_quality_is_smooth(program, splits):
     assert a > b
 
 
-def test_abstention_does_not_improve_objective(program, splits):
+def test_abstention_changes_coverage_but_not_perfect_objective(program, splits):
     row = splits["train"][0]
     result = perfect_result(program, row)
-    before = example_quality(program, row, result)
+    accepted = report_from_results(program, [row], [result])
+    assert accepted["objective"] == 1
+    assert accepted["decisions"]["department"]["brier"] == 0
+    assert accepted["decisions"]["department"]["coverage"] == 1
+    assert accepted["decisions"]["frustration"]["mae"] == 0
+
     for value in result["decisions"].values():
         value["review_required"] = True
-    assert example_quality(program, row, result) == before
-    report = report_from_results(program, [row], [result])
-    assert report["decisions"]["department"]["selective_error"] is None
-    assert report["decisions"]["department"]["coverage"] == 0
+    reviewed = report_from_results(program, [row], [result])
+    assert reviewed["objective"] == accepted["objective"]
+    assert reviewed["decisions"]["department"]["selective_error"] is None
+    assert reviewed["decisions"]["department"]["coverage"] == 0
 
 
 def test_calibration_error_known_case():
