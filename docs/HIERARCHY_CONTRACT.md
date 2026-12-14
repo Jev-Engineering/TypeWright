@@ -1,6 +1,6 @@
 # Hierarchy v1 contract (ADR)
 
-Status: accepted design contract for [issue #7](https://github.com/CompleteTech-LLC-AI-Research/systemone-compiler/issues/7). The flat `Program` and `Runtime` remain supported. Hierarchy is implemented through separate `HierarchySource`, `HierarchyArtifact`, `HierarchyCompiler`, and `HierarchyRuntime` APIs; the final release audit is tracked by #21. The JSON fixtures in `examples/hierarchy_contract/` remain contract tests, while `examples/hierarchy/` contains runnable synthetic graphs.
+Status: accepted design contract for [issue #7](https://github.com/Jev-Engineering/TypeWright/issues/7). The flat `Program` and `Runtime` remain supported. Hierarchy is implemented through separate `HierarchySource`, `HierarchyArtifact`, `HierarchyCompiler`, and `HierarchyRuntime` APIs; the final release audit is tracked by #21. The JSON fixtures in `examples/hierarchy_contract/` remain contract tests, while `examples/hierarchy/` contains runnable synthetic graphs.
 
 ## Decision and scope
 

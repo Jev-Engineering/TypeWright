@@ -78,8 +78,8 @@ budget-bounded, frozen artifact** that an application can run without DSPy.
 These are complementary, not competing, and the comparison is a snapshot of
 experimental upstream features that may change. Typewright's structural search and
 hierarchies are implemented but **not yet shown to improve accuracy**; the checks
-above are about process and safety, not measured gains. Planned alignment with
-DSPy: compatibility verification ([#90](https://github.com/Jev-Engineering/TypeWright/issues/90))
+above are about process and safety, not measured gains. Alignment with DSPy is
+done: compatibility verification ([#90](https://github.com/Jev-Engineering/TypeWright/issues/90))
 and the qualified compile-only DSPy Jev adapter ([#91](https://github.com/Jev-Engineering/TypeWright/issues/91)).
 
 ## Quickstart
@@ -135,6 +135,7 @@ or `-Full` for optional integrations); they never run paid inference.
 | --- | --- | --- |
 | *(base)* | Pydantic, PyYAML | Declarations, demo, frozen runtime with the mock backend |
 | `live` | TypeSafe SDK 0.7.0 | Real Jev calls |
+| `compile` | DSPy 3.4.0 with its TypeSafe extra, TypeSafe SDK 0.7.0 | Native `compile --backend typesafe` and research selection |
 | `optimize` | DSPy >=3.3.1,<3.5 (verified 3.3.1 and 3.4.0), GEPA 0.1.4 | Architect, structural search, wording optimization |
 | `research` | NumPy, Matplotlib | Benchmark statistics and figures |
 | `dev` | pytest, coverage, Ruff, build | Development |
