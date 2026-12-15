@@ -1,0 +1,152 @@
+{
+ "config_sha256": "2e037177d2e93c7b51a4f3230e5750a29284bde1dc2c6c7fcfaf88fb960e6ee7",
+ "evidence": {
+  "config_sha256": "2e037177d2e93c7b51a4f3230e5750a29284bde1dc2c6c7fcfaf88fb960e6ee7",
+  "inputs": {
+   "description": "Compile declared decisions into typed Jev questions, measure accuracy, and ship JSON programs.",
+   "icon_sha256": "e19b4bef6c1f9180bc04bb73c388df48a68da003e562e216905284646e3410e7",
+   "language": "Python",
+   "license": "MIT",
+   "override_sha256": "72b21c3fe14513c3391ff0add44b32d8f029bed153bf29a06b801a661fb99797",
+   "owner": "Jev-Engineering",
+   "repo": "TypeWright",
+   "topics": [
+    "calibration",
+    "cli",
+    "compiler",
+    "jev",
+    "llm",
+    "python",
+    "typed-decisions"
+   ],
+   "type": "cli",
+   "visibility": "public"
+  },
+  "missing": [],
+  "outputs": {
+   "README.md": {
+    "sha256": "43ed0c115ac0e11433d692120316cc4fd23e9d9a38626f8d8b3d6ec885a3768d"
+   },
+   "docs/images/banner.png": {
+    "sha256": "80789884046da339d75f50fc2201368b2e92a02d6ffb1c33553330669d8b07c3"
+   },
+   "docs/images/card.svg": {
+    "sha256": "71b9962365a2d4951725c8fda9e68f84a78f32e348795a8d6fbe0fa16c9a40c3"
+   }
+  },
+  "pending_jobs": false,
+  "scope": "recorded-outputs",
+  "version": 1
+ },
+ "fingerprint": "8a6cdf084acc8d47ae0d824b91b79f54b1c6c1f594d791dce2c83f8c99529373",
+ "inputs": {
+  "description": "Compile declared decisions into typed Jev questions, measure accuracy, and ship JSON programs.",
+  "icon_sha256": "e19b4bef6c1f9180bc04bb73c388df48a68da003e562e216905284646e3410e7",
+  "language": "Python",
+  "license": "MIT",
+  "override_sha256": "72b21c3fe14513c3391ff0add44b32d8f029bed153bf29a06b801a661fb99797",
+  "owner": "Jev-Engineering",
+  "repo": "TypeWright",
+  "topics": [
+   "calibration",
+   "cli",
+   "compiler",
+   "jev",
+   "llm",
+   "python",
+   "typed-decisions"
+  ],
+  "type": "cli",
+  "visibility": "public"
+ },
+ "outputs": {
+  "banner.png": {
+   "bytes": 102639,
+   "chips": [
+    {
+     "box": [
+      520,
+      243.0,
+      64.1,
+      38
+     ],
+     "kind": "key",
+     "source": "override",
+     "text": "Jev"
+    },
+    {
+     "box": [
+      596.1,
+      243.0,
+      141.0,
+      38
+     ],
+     "kind": "attr",
+     "source": "manifest",
+     "text": "Python 3.11+"
+    },
+    {
+     "box": [
+      749.2,
+      243.0,
+      91.6,
+      38
+     ],
+     "kind": "attr",
+     "source": "readme",
+     "text": "Offline"
+    },
+    {
+     "box": [
+      852.7,
+      243.0,
+      63.6,
+      38
+     ],
+     "kind": "attr",
+     "source": "license",
+     "text": "MIT"
+    }
+   ],
+   "fingerprint": "8a6cdf084acc8d47ae0d824b91b79f54b1c6c1f594d791dce2c83f8c99529373",
+   "icon_source": "repo",
+   "px": [
+    2560,
+    720
+   ],
+   "repository_id": 1377755927,
+   "scale": 2,
+   "sha256": "80789884046da339d75f50fc2201368b2e92a02d6ffb1c33553330669d8b07c3"
+  },
+  "card.svg": {
+   "bytes": 23946,
+   "fingerprint": "8a6cdf084acc8d47ae0d824b91b79f54b1c6c1f594d791dce2c83f8c99529373",
+   "repository_id": 1377755927,
+   "sha256": "71b9962365a2d4951725c8fda9e68f84a78f32e348795a8d6fbe0fa16c9a40c3"
+  }
+ },
+ "provenance": {
+  "fingerprint": "8a6cdf084acc8d47ae0d824b91b79f54b1c6c1f594d791dce2c83f8c99529373",
+  "first_run_at": "2026-12-15T11:09:57Z",
+  "last_changed_at": "2026-12-15T11:10:36Z",
+  "last_run_at": "2026-12-15T11:10:36Z",
+  "publisher": "CompleteTech LLC",
+  "run_count": 2,
+  "skill": "github-showcase-skill",
+  "skill_url": "https://github.com/CompleteTech-Skills/github-showcase-skill",
+  "skill_version": "1.0.0",
+  "standard": "ct-std-v1",
+  "surfaces": [
+   "README.md",
+   "docs/images/banner.png",
+   "docs/images/card.svg"
+  ],
+  "target": {
+   "id": "Jev-Engineering/TypeWright",
+   "kind": "repo"
+  }
+ },
+ "schema": 1,
+ "skill_version": "1.0.0",
+ "standard": "ct-std-v1"
+}

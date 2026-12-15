@@ -1,12 +1,20 @@
-<p align="center"><img src="assets/banner.jpg" alt="Violet and cyan diagram of typed decision blocks funneling through a compiler into a sealed JSON program capsule." width="100%"></p>
+<!-- showcase:banner:start -->
+<p align="center">
+  <img src="docs/images/banner.png" alt="TypeWright by Jev Engineering" width="100%">
+</p>
+<!-- showcase:banner:end -->
+
+<!-- showcase:nav:start -->
+**Jev Engineering** · [All repositories](https://github.com/Jev-Engineering) · [Docs](docs/) · [Contributing](https://github.com/Jev-Engineering/.github/blob/main/CONTRIBUTING.md) · [Security](https://github.com/Jev-Engineering/.github/blob/main/SECURITY.md)
+<!-- showcase:nav:end -->
 
 <div align="center">
 
-# Typewright
+# TypeWright
 
 **Declare a decision. Compile typed Jev questions. Measure them. Ship a JSON program.**
 
-![Python: 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776ab?style=flat-square) ![Status: alpha 0.1](https://img.shields.io/badge/Status-alpha%200.1-b45309?style=flat-square) ![Artifact: JSON](https://img.shields.io/badge/Artifact-JSON-0f766e?style=flat-square) [![License: MIT](https://img.shields.io/badge/License-MIT-64748b?style=flat-square)](LICENSE)
+![Python: 3.11+](https://img.shields.io/badge/Python-3.11%2B-F386A1?style=flat-square) ![Status: alpha 0.1](https://img.shields.io/badge/Status-alpha%200.1-E551BA?style=flat-square) ![Artifact: JSON](https://img.shields.io/badge/Artifact-JSON-E551BA?style=flat-square) [![License: MIT](https://img.shields.io/badge/License-MIT-64748b?style=flat-square)](LICENSE)
 
 [Quickstart](#quickstart) · [Declaration](#declare-a-use-case) · [Data](#data-and-evaluation) · [CLI](#command-line) · [Runtime](#python-runtime) · [Hierarchies](#hierarchies) · [Docs](#documentation)
 
@@ -437,3 +445,29 @@ Released under the [MIT License](LICENSE). Typewright, formerly System One
 Compiler, is an independent project and is **not** an official TypeSafe, Jev,
 DSPy, or GEPA product. Those names belong to their respective owners and are used
 here only to describe compatibility.
+
+## License
+
+<!-- showcase:license -->
+<!-- showcase:license:sha256=1e1da3e1b8f3b1434745e8bb2b65c4b9646d9e9805dee9275d59268bfda85bc4 -->
+<!-- showcase:license:body:start -->
+Code and documentation are licensed under the MIT License; see `LICENSE`.
+<!-- showcase:license:body:end -->
+
+<!-- showcase:credit:start -->
+<!-- generated-by: github-showcase-skill v=1.0.0 std=ct-std-v1 -->
+<p align="center"><sub>README styled with <a href="https://github.com/CompleteTech-Skills/github-showcase-skill">github-showcase-skill</a> by CompleteTech LLC · <a href="https://github.com/CompleteTech-Skills/github-showcase-skill#quick-start">Get the skill</a></sub></p>
+<!-- showcase:credit:end -->
+
+<!-- showcase:footer:start -->
+<p align="center">
+  <a href="https://www.complete.tech">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/CompleteTech-Skills/github-showcase-skill/main/assets/brand/logo-dark.png">
+      <img src="https://raw.githubusercontent.com/CompleteTech-Skills/github-showcase-skill/main/assets/brand/logo.png" alt="CompleteTech LLC" width="200">
+    </picture>
+  </a>
+  <br>
+  Built by <a href="https://www.complete.tech">CompleteTech LLC</a> · Innovation at Every Integration
+</p>
+<!-- showcase:footer:end -->
