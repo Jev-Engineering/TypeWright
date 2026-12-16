@@ -1,24 +1,24 @@
 # Hierarchy v1 release verification
 
-This is the software evidence map for epic [#6](https://github.com/CompleteTech-LLC-AI-Research/systemone-compiler/issues/6), tracking refreshed on 2026-10-03. It does not approve deployment or claim a measured Jev gain. Check the linked issues and PRs for current hosted status before release.
+This is the software evidence map for epic [#6](https://github.com/Jev-Engineering/TypeWright/issues/6), tracking refreshed on 2026-10-03. It does not approve deployment or claim a measured Jev gain. Check the linked issues and PRs for current hosted status before release.
 
 | Scope | Issue | Merged implementation |
 |---|---|---|
-| Typed contract and fixtures | [#7](https://github.com/CompleteTech-LLC-AI-Research/systemone-compiler/issues/7) | [#22](https://github.com/CompleteTech-LLC-AI-Research/systemone-compiler/pull/22) |
-| Versioned source and frozen schemas | [#8](https://github.com/CompleteTech-LLC-AI-Research/systemone-compiler/issues/8) | [#23](https://github.com/CompleteTech-LLC-AI-Research/systemone-compiler/pull/23) |
-| Dataflow and lowering | [#9](https://github.com/CompleteTech-LLC-AI-Research/systemone-compiler/issues/9) | [#24](https://github.com/CompleteTech-LLC-AI-Research/systemone-compiler/pull/24) |
-| Graph runtime | [#10](https://github.com/CompleteTech-LLC-AI-Research/systemone-compiler/issues/10) | [#25](https://github.com/CompleteTech-LLC-AI-Research/systemone-compiler/pull/25) |
-| Budgets and recovery | [#11](https://github.com/CompleteTech-LLC-AI-Research/systemone-compiler/issues/11) | [#26](https://github.com/CompleteTech-LLC-AI-Research/systemone-compiler/pull/26) |
-| Durable evidence | [#12](https://github.com/CompleteTech-LLC-AI-Research/systemone-compiler/issues/12) | [#27](https://github.com/CompleteTech-LLC-AI-Research/systemone-compiler/pull/27) |
-| Split and teacher-trace isolation | [#13](https://github.com/CompleteTech-LLC-AI-Research/systemone-compiler/issues/13) | [#28](https://github.com/CompleteTech-LLC-AI-Research/systemone-compiler/pull/28) |
-| Graph evaluation | [#14](https://github.com/CompleteTech-LLC-AI-Research/systemone-compiler/issues/14) | [#29](https://github.com/CompleteTech-LLC-AI-Research/systemone-compiler/pull/29) |
-| Authored compile/freeze/test | [#15](https://github.com/CompleteTech-LLC-AI-Research/systemone-compiler/issues/15) | [#30](https://github.com/CompleteTech-LLC-AI-Research/systemone-compiler/pull/30) |
-| DSPy structure search | [#16](https://github.com/CompleteTech-LLC-AI-Research/systemone-compiler/issues/16) | [#31](https://github.com/CompleteTech-LLC-AI-Research/systemone-compiler/pull/31) |
-| GEPA wording search | [#17](https://github.com/CompleteTech-LLC-AI-Research/systemone-compiler/issues/17) | [#32](https://github.com/CompleteTech-LLC-AI-Research/systemone-compiler/pull/32) |
-| Public CLI, API, and package | [#18](https://github.com/CompleteTech-LLC-AI-Research/systemone-compiler/issues/18) | [#33](https://github.com/CompleteTech-LLC-AI-Research/systemone-compiler/pull/33) |
-| Synthetic examples and traces | [#19](https://github.com/CompleteTech-LLC-AI-Research/systemone-compiler/issues/19) | [#34](https://github.com/CompleteTech-LLC-AI-Research/systemone-compiler/pull/34) |
-| Offline preregistered study runner and holdout gates | [#20](https://github.com/CompleteTech-LLC-AI-Research/systemone-compiler/issues/20), **software-complete by owner decision** | [#35](https://github.com/CompleteTech-LLC-AI-Research/systemone-compiler/pull/35), [#37](https://github.com/CompleteTech-LLC-AI-Research/systemone-compiler/pull/37), [#38](https://github.com/CompleteTech-LLC-AI-Research/systemone-compiler/pull/38), [#41](https://github.com/CompleteTech-LLC-AI-Research/systemone-compiler/pull/41); a completed independent review of a real live manifest remains open in [#74](https://github.com/Jev-Engineering/TypeWright/issues/74) |
-| Integration and final release gate | [#21](https://github.com/CompleteTech-LLC-AI-Research/systemone-compiler/issues/21), **software-complete by owner decision** | [#36](https://github.com/CompleteTech-LLC-AI-Research/systemone-compiler/pull/36), merged; final empirical all-child acceptance remains open in [#74](https://github.com/Jev-Engineering/TypeWright/issues/74) and epic [#6](https://github.com/Jev-Engineering/TypeWright/issues/6) |
+| Typed contract and fixtures | [#7](https://github.com/Jev-Engineering/TypeWright/issues/7) | [#22](https://github.com/Jev-Engineering/TypeWright/pull/22) |
+| Versioned source and frozen schemas | [#8](https://github.com/Jev-Engineering/TypeWright/issues/8) | [#23](https://github.com/Jev-Engineering/TypeWright/pull/23) |
+| Dataflow and lowering | [#9](https://github.com/Jev-Engineering/TypeWright/issues/9) | [#24](https://github.com/Jev-Engineering/TypeWright/pull/24) |
+| Graph runtime | [#10](https://github.com/Jev-Engineering/TypeWright/issues/10) | [#25](https://github.com/Jev-Engineering/TypeWright/pull/25) |
+| Budgets and recovery | [#11](https://github.com/Jev-Engineering/TypeWright/issues/11) | [#26](https://github.com/Jev-Engineering/TypeWright/pull/26) |
+| Durable evidence | [#12](https://github.com/Jev-Engineering/TypeWright/issues/12) | [#27](https://github.com/Jev-Engineering/TypeWright/pull/27) |
+| Split and teacher-trace isolation | [#13](https://github.com/Jev-Engineering/TypeWright/issues/13) | [#28](https://github.com/Jev-Engineering/TypeWright/pull/28) |
+| Graph evaluation | [#14](https://github.com/Jev-Engineering/TypeWright/issues/14) | [#29](https://github.com/Jev-Engineering/TypeWright/pull/29) |
+| Authored compile/freeze/test | [#15](https://github.com/Jev-Engineering/TypeWright/issues/15) | [#30](https://github.com/Jev-Engineering/TypeWright/pull/30) |
+| DSPy structure search | [#16](https://github.com/Jev-Engineering/TypeWright/issues/16) | [#31](https://github.com/Jev-Engineering/TypeWright/pull/31) |
+| GEPA wording search | [#17](https://github.com/Jev-Engineering/TypeWright/issues/17) | [#32](https://github.com/Jev-Engineering/TypeWright/pull/32) |
+| Public CLI, API, and package | [#18](https://github.com/Jev-Engineering/TypeWright/issues/18) | [#33](https://github.com/Jev-Engineering/TypeWright/pull/33) |
+| Synthetic examples and traces | [#19](https://github.com/Jev-Engineering/TypeWright/issues/19) | [#34](https://github.com/Jev-Engineering/TypeWright/pull/34) |
+| Offline preregistered study runner and holdout gates | [#20](https://github.com/Jev-Engineering/TypeWright/issues/20), **software-complete by owner decision** | [#35](https://github.com/Jev-Engineering/TypeWright/pull/35), [#37](https://github.com/Jev-Engineering/TypeWright/pull/37), [#38](https://github.com/Jev-Engineering/TypeWright/pull/38), [#41](https://github.com/Jev-Engineering/TypeWright/pull/41); a completed independent review of a real live manifest remains open in [#74](https://github.com/Jev-Engineering/TypeWright/issues/74) |
+| Integration and final release gate | [#21](https://github.com/Jev-Engineering/TypeWright/issues/21), **software-complete by owner decision** | [#36](https://github.com/Jev-Engineering/TypeWright/pull/36), merged; final empirical all-child acceptance remains open in [#74](https://github.com/Jev-Engineering/TypeWright/issues/74) and epic [#6](https://github.com/Jev-Engineering/TypeWright/issues/6) |
 
 ## Verification boundaries
 
