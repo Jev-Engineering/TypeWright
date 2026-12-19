@@ -56,7 +56,7 @@ severity remain distinct from the process exit code.
 | S007 | info | New · identify extra state keys dropped by projection | extra state key | declared keys only |
 | S008 | warning | New · flag calibration below `--min-calibration-samples` (default 10) | nine rows at default | ten rows at default |
 | H001 | error | Wrapped · `HierarchySource` enforces the v1 graph schema | invalid stage kind | typed leaf |
-| H002 | error | Wrapped · `validate_hierarchy_source` enforces references, types, routes, acyclicity, use and final coverage | `invalid_cycle.json`, `invalid_incomplete.json` or `invalid_unbound.json` | support graph |
+| H002 | error | Wrapped · `validate_hierarchy_source` and `lower_hierarchy` enforce references, types, routes, acyclicity, use, final coverage, model and expansion limits | `invalid_cycle.json`, `invalid_incomplete.json` or `invalid_unbound.json` | support graph |
 | H003 | error | Wrapped · `read_hierarchy_jsonl` and `validate_hierarchy_compile_inputs` enforce graph data and projection isolation | unknown annotation target or repeated static projection across splits | support graph splits |
 | A001 | error | Wrapped · `load_artifact` verifies envelope, checksum and typed payload | tampered program | intact envelope |
 | A002 | error | Wrapped · `assert_contract` protects the associated flat declaration | changed model after freezing | matching declaration |
@@ -64,7 +64,9 @@ severity remain distinct from the process exit code.
 | A004 | info | New · surface provenance other than measured before release checks | synthetic or draft | measured |
 | P001 | error | New · detect likely credentials in project YAML, JSON, JSONL and `.env` | populated provider key resembling a credential | empty setting or clearly fake test placeholder |
 
-Use D001 for source load failures and A001 for artifact load failures.
+Use D001 for source load failures and A001 for artifact load failures,
+except that frozen graph validation inside the loader takes A003. Check
+source lowering even without splits.
 Shared split checks apply to graph inputs too. S004–S006 report the offending
 row and the other row as a related location, even across files. Never rely on
 mock scores, rewrite provenance or relax a loader to clear a finding.
