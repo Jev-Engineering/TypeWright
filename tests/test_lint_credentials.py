@@ -96,3 +96,34 @@ def test_split_hygiene_runs_even_after_source_load_failure(tmp_path, capsys):
     assert main(["lint", str(tmp_path)]) == 1
     output = capsys.readouterr().out
     assert "D001" in output and "P001" in output and SENTINEL not in output
+
+
+@pytest.mark.parametrize("codepoint", ["\x7f", "\x9f", "\x85", "\u2028"])
+@pytest.mark.parametrize("name,prefix", [("config.json", ""), ("events.jsonl", "{}\n")])
+def test_native_json_unicode_and_physical_coordinates(tmp_path, capsys, codepoint, name, prefix):
+    row = json.dumps({"text": f"a{codepoint}b", "api_key": SENTINEL}, ensure_ascii=False)
+    (tmp_path / name).write_text(prefix + row, encoding="utf-8")
+    assert main(["lint", str(tmp_path), "--format", "json"]) == 1
+    output = capsys.readouterr().out
+    assert SENTINEL not in output
+    finding, = json.loads(output)["findings"]
+    assert finding["rule"] == "P001"
+    assert finding["line"] == prefix.count("\n") + 1
+    assert finding["column"] == row.index(json.dumps(SENTINEL)) + 1
+
+
+def test_repeated_json_setting_cannot_hide_literal(tmp_path, capsys):
+    path = tmp_path / "config.json"
+    path.write_text('{"api_key":"' + SENTINEL + '", "api_key":"dummy"}')
+    assert main(["lint", str(tmp_path)]) == 1
+    assert "P001" in capsys.readouterr().out
+
+
+def test_unquoted_dotenv_hash_requires_whitespace_to_begin_comment(tmp_path, capsys):
+    path = tmp_path / ".env"
+    path.write_text("API_KEY=placeholder # ignored\nAPI_KEY=placeholder#" + SENTINEL + "\n")
+    assert main(["lint", str(path), "--format", "json"]) == 1
+    output = capsys.readouterr().out
+    assert SENTINEL not in output
+    finding, = json.loads(output)["findings"]
+    assert finding["rule"] == "P001" and finding["line"] == 2
