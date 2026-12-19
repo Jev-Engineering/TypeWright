@@ -412,8 +412,10 @@ def _validate_graph(graph: Graph, source: HierarchySource, scope: str) -> tuple[
             useful.add(dep)
             pending.append(dep)
     if useful != set(stages):
-        _fail(scope, ",".join(sorted(set(stages) - useful)), "unreachable stage cannot affect a final output",
-              hint="Unreachable stage cannot affect a final output.")
+        unused = sorted(set(stages) - useful)
+        _fail(scope, ",".join(unused), "unreachable stage cannot affect a final output",
+              (*base, "stages", list(stages).index(unused[0]), "id"),
+              "Unreachable stage cannot affect a final output.")
     return tuple(order)
 
 

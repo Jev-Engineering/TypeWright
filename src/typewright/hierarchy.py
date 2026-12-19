@@ -277,7 +277,8 @@ class HierarchyArtifact(StrictModel):
         if not ids or len(export_ids) != len(set(export_ids)) or set(ids) & set(export_ids):
             raise ValueError("Expanded node and export IDs must be distinct and nonempty.")
         if len(ids) + len(export_ids) > self.limits.max_expanded_nodes:
-            raise ValueError("Expanded stage count exceeds the artifact limit.")
+            raise GraphShapeError("Expanded stage count exceeds the artifact limit.",
+                                  ("limits", "max_expanded_nodes"))
         if len(ids) > self.limits.max_native_calls_per_example:
             raise ValueError("Expanded native calls exceed the artifact limit.")
         if any(node.program.model != self.source.model for node in self.nodes):

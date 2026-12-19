@@ -71,6 +71,14 @@ def hierarchy(file: Path, data: dict, positions: Positions, findings: list[Findi
     try:
         # Lowering validates all graph scopes, then enforces expansion and frozen limits.
         draft = lower_hierarchy(source)
+    except ValidationError as error:
+        # The final lowered artifact also counts exports against the source limits.
+        for detail in error.errors(include_input=False, include_url=False):
+            cause = detail.get("ctx", {}).get("error")
+            path = cause.path if isinstance(cause, GraphShapeError) else ("graph",)
+            findings.append(finding(file, "H002", "Invalid lowered graph. Split checks skipped.",
+                                    positions.at(path)))
+        return None
     except GraphError as error:
         at = positions.at(error.path) if error.path else positions.stage(error.scope, error.stage)
         findings.append(finding(file, "H002", error.hint + " Remaining graph and split checks skipped.", at))

@@ -226,3 +226,25 @@ def test_graph_honors_calibration_minimum(minimum, status, capsys):
     warnings = [f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]
                 if f["severity"] == "warning"]
     assert warnings == (["S008"] if status else [])
+
+
+@pytest.mark.parametrize("problem", ["export_limit", "definition_scope"])
+def test_nested_graph_locations(tmp_path, capsys, problem):
+    data = json.loads((CONTRACT / "nested.json").read_text())
+    if problem == "export_limit":
+        data["limits"]["max_expanded_nodes"] = 3
+        path = ("limits", "max_expanded_nodes")
+    else:
+        graph = data["definitions"]["artifact"] = data["definitions"].pop("check_note")
+        for stage in data["graph"]["stages"]:
+            stage["definition"] = "artifact"
+        graph["stages"].append({**graph["stages"][0], "id": "unused"})
+        path = ("definitions", "artifact", "stages", 1, "id")
+    file = tmp_path / "source.json"
+    text = json.dumps(data, indent=2)
+    file.write_text(text)
+    with pytest.raises((DataError, ValidationError)):
+        lower_hierarchy(HierarchySource.load(file))
+    issue, = _lint(file, capsys)
+    assert issue["rule"] == "H002"
+    assert (issue["line"], issue["column"]) == Positions(text).at(path)
