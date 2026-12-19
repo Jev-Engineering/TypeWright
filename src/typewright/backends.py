@@ -14,6 +14,8 @@ from .errors import BackendError, BudgetExceeded, ConfigurationError
 from .io import canonical, fingerprint, json_loads
 from .models import Program
 
+MODEL_ALIASES = frozenset({"jev", "jev-latest", "jev-preview"})
+
 
 @dataclass
 class Response:
@@ -350,7 +352,7 @@ class ManagedBackend:
         if len(canonical(payload)) > self.max_request_chars:
             raise ConfigurationError("Request exceeds the configured character limit; project less state.")
         # Pin target versions. An alias can silently invalidate prompt/calibration results.
-        if program.model in {"jev", "jev-latest", "jev-preview"}:
+        if program.model in MODEL_ALIASES:
             raise ConfigurationError("Use a versioned model ID, not an alias, for measured execution.")
         key = fingerprint({"provider": self.identity, "wire_format": 1, "payload": payload})
         with self._lock:  # Graph scheduling stays serial; this also owns SQLite connection access.
