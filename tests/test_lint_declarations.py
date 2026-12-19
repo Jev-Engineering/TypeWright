@@ -66,7 +66,7 @@ def test_json_collects_independent_errors_and_alias_without_values(tmp_path, cap
         UseCase.load(path)
     assert rejected.value.error_count() == 3
     assert _errors(path, capsys) == [
-        ("D003", 3, 12), ("D002", 4, 30), ("D002", 6, 17), ("D002", 7, 3),
+        ("D003", 3, 12), ("D002", 4, 30), ("D002", 6, 17), ("D002", 7, 3), ("P001", 7, 18),
     ]
     for fmt in ("text", "json", "sarif"):
         assert main(["lint", str(path), "--format", fmt]) == 1
