@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Typewright lint report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "findings"],
+  "properties": {
+    "version": {"const": 1},
+    "findings": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/Finding"}
+    }
+  },
+  "$defs": {
+    "File": {"type": "string", "minLength": 1},
+    "Position": {"type": "integer", "minimum": 1},
+    "Location": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "line", "column"],
+      "properties": {
+        "file": {"$ref": "#/$defs/File"},
+        "line": {"$ref": "#/$defs/Position"},
+        "column": {"$ref": "#/$defs/Position"}
+      }
+    },
+    "Finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rule", "severity", "message", "file", "line", "column"],
+      "properties": {
+        "rule": {"type": "string", "pattern": "^[A-Z][0-9]{3}$", "maxLength": 4},
+        "severity": {"enum": ["error", "warning", "info"]},
+        "message": {"type": "string", "minLength": 1},
+        "file": {"$ref": "#/$defs/File"},
+        "line": {"$ref": "#/$defs/Position"},
+        "column": {"$ref": "#/$defs/Position"},
+        "split": {"enum": ["train", "validation", "calibration", "test"]},
+        "related": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Location"}
+        }
+      }
+    }
+  }
+}
