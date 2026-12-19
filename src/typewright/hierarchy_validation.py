@@ -21,11 +21,27 @@ class ValidationPlan:
     split_guard: HierarchySplitGuard | None = None
 
 
-def _fail(scope: str, stage: str, message: str) -> None:
-    raise DataError(f"{scope}/{stage}: {message}")
+_Path = tuple[str | int, ...]
 
 
-def _output_type(decision: Decision, field: str, scope: str, stage: str) -> tuple[str, bool]:
+class GraphError(DataError):
+    """Carry locations separately from the existing, potentially sensitive error text."""
+
+    def __init__(self, message: str, scope: str = "root", stage: str = "", path: _Path = (),
+                 hint: str = "Invalid graph stage."):
+        super().__init__(message)
+        self.scope = scope
+        self.stage = stage
+        self.path = path
+        self.hint = hint
+
+
+def _fail(scope: str, stage: str, message: str, path: _Path = (),
+          hint: str = "Invalid graph stage.") -> None:
+    raise GraphError(f"{scope}/{stage}: {message}", scope, stage, path, hint)
+
+
+def _output_type(decision: Decision, field: str, scope: str, stage: str, path: _Path) -> tuple[str, bool]:
     if field == "value":
         return {"choice": "string", "noul": "boolean", "score": "number"}[decision.type], False
     if field == "p_true" and decision.type == "noul":
@@ -38,23 +54,26 @@ def _output_type(decision: Decision, field: str, scope: str, stage: str) -> tupl
         return "number", False
     if field == "review_required":
         return "boolean", False
-    _fail(scope, stage, f"invalid reference field {field} for {decision.type}")
+    _fail(scope, stage, f"invalid reference field {field} for {decision.type}",
+          (*path, "field"), "Invalid reference field for this decision type.")
 
 
 def _ref_info(ref: Reference, inputs: dict[str, StateField],
               outputs: dict[str, dict[str, Decision]], scope: str, stage: str,
-              ) -> tuple[str, bool, Decision | None]:
+              path: _Path = ()) -> tuple[str, bool, Decision | None]:
     if isinstance(ref, RootRef):
         if ref.root not in inputs:
-            _fail(scope, stage, f"undeclared root input {ref.root}")
+            _fail(scope, stage, f"undeclared root input {ref.root}",
+                  (*path, "root"), "Undeclared root input.")
         spec = inputs[ref.root]
         return spec.type, not spec.required, None
     if ref.stage not in outputs:
-        _fail(scope, stage, f"unknown predecessor {ref.stage}")
+        _fail(scope, stage, f"unknown predecessor {ref.stage}", (*path, "stage"), "Unknown predecessor.")
     if ref.decision not in outputs[ref.stage]:
-        _fail(scope, stage, f"unknown decision {ref.stage}.{ref.decision}")
+        _fail(scope, stage, f"unknown decision {ref.stage}.{ref.decision}",
+              (*path, "decision"), "Unknown predecessor decision.")
     decision = outputs[ref.stage][ref.decision]
-    kind, optional = _output_type(decision, ref.field, scope, stage)
+    kind, optional = _output_type(decision, ref.field, scope, stage, path)
     return kind, optional, decision
 
 
@@ -75,51 +94,65 @@ def _literal_matches(value: Any, kind: str) -> bool:
 
 
 def _condition(condition: Condition | None, inputs: dict[str, StateField],
-               outputs: dict[str, dict[str, Decision]], scope: str, stage: str) -> None:
+               outputs: dict[str, dict[str, Decision]], scope: str, stage: str,
+               path: _Path = ()) -> None:
     if condition is None:
         return
-    for predicate in condition.all:
+    for index, predicate in enumerate(condition.all):
+        site = (*path, "when", "all", index)
         ref = predicate.ref
         if ref.default is not None:
-            _fail(scope, stage, "condition references cannot carry defaults")
-        actual, optional, decision = _ref_info(ref, inputs, outputs, scope, stage)
+            _fail(scope, stage, "condition references cannot carry defaults",
+                  (*site, "ref"), "Invalid route condition.")
+        actual, optional, decision = _ref_info(ref, inputs, outputs, scope, stage, (*site, "ref"))
         if optional:
-            _fail(scope, stage, "condition cannot read an optional value")
+            _fail(scope, stage, "condition cannot read an optional value",
+                  (*site, "ref"), "Invalid route condition.")
         if isinstance(ref, StageRef):
             if predicate.op in {"eq", "in"} and not (
                 ref.field == "value" and decision and decision.type in {"choice", "noul"}
             ):
-                _fail(scope, stage, "equality route requires a typed Choice or Noul value")
+                _fail(scope, stage, "equality route requires a typed Choice or Noul value",
+                      (*site, "op"), "Invalid route operator for this decision type.")
             if predicate.op in {"lt", "lte", "gt", "gte"} and not (
                 ref.field == "value" and decision and decision.type == "score"
             ):
-                _fail(scope, stage, "numeric route requires a Score value")
+                _fail(scope, stage, "numeric route requires a Score value",
+                      (*site, "op"), "Invalid route operator for this decision type.")
         if predicate.op in {"lt", "lte", "gt", "gte"}:
             if actual not in {"number", "integer"} or not _literal_matches(predicate.value, actual):
-                _fail(scope, stage, "numeric condition type mismatch")
+                _fail(scope, stage, "numeric condition type mismatch",
+                      (*site, "value"), "Invalid route value.")
         elif predicate.op == "in":
             if not isinstance(predicate.value, list) or not predicate.value or not all(
                 _literal_matches(item, actual) for item in predicate.value
             ):
-                _fail(scope, stage, "membership condition type mismatch")
+                _fail(scope, stage, "membership condition type mismatch",
+                      (*site, "value"), "Invalid route value.")
         elif not _literal_matches(predicate.value, actual):
-            _fail(scope, stage, "equality condition type mismatch")
+            _fail(scope, stage, "equality condition type mismatch",
+                  (*site, "value"), "Invalid route value.")
         if decision is not None and decision.type == "choice":
             values = predicate.value if predicate.op == "in" else [predicate.value]
             if any(value not in decision.criteria for value in values):
-                _fail(scope, stage, "unknown Choice label in condition")
+                _fail(scope, stage, "unknown Choice label in condition",
+                      (*site, "value"), "Invalid route value.")
         if (decision is not None and decision.type == "score" and
                 predicate.op in {"lt", "lte", "gt", "gte"} and
                 not 0 <= predicate.value <= len(decision.criteria) - 1):
             # A Score value lies on 0..levels-1, so a constant outside it is always or never true.
-            _fail(scope, stage, "Score route constant is outside the declared scale")
-    for predicate in condition.all:
+            _fail(scope, stage, "Score route constant is outside the declared scale",
+                  (*site, "value"), "Invalid route value.")
+    for index, predicate in enumerate(condition.all):
+        site = (*path, "when", "all", index)
         if predicate.op in {"eq", "in"} and not _atom(condition, predicate.ref):
-            _fail(scope, stage, "unreachable contradictory route condition")
+            _fail(scope, stage, "unreachable contradictory route condition",
+                  (*site, "value"), "Contradictory route conditions.")
         if predicate.op in {"lt", "lte", "gt", "gte"}:
             bounds = _bounds(condition, predicate.ref)
             if bounds is not None and _empty_bounds(bounds):
-                _fail(scope, stage, "unreachable contradictory numeric route")
+                _fail(scope, stage, "unreachable contradictory numeric route",
+                      (*site, "value"), "Contradictory numeric route conditions.")
 
 
 def _atom(condition: Condition | None, ref: StageRef | RootRef) -> set[Any] | None:
@@ -252,24 +285,31 @@ def _disjoint(left: Condition | None, right: Condition | None) -> bool:
 
 
 def _validate_final(candidate: Candidate, target: Decision,
-                    outputs: dict[str, dict[str, Decision]], scope: str, output: str) -> None:
+                    outputs: dict[str, dict[str, Decision]], scope: str, output: str,
+                    path: _Path = ()) -> None:
     if candidate.stage not in outputs or candidate.decision not in outputs[candidate.stage]:
-        _fail(scope, output, "final mapping references an unknown stage output")
+        field = "stage" if candidate.stage not in outputs else "decision"
+        _fail(scope, output, "final mapping references an unknown stage output",
+              (*path, field), "Final mapping references an unknown stage output.")
     child = outputs[candidate.stage][candidate.decision]
     if child.type != target.type:
-        _fail(scope, output, "final output type mismatch")
+        _fail(scope, output, "final output type mismatch", path, "Invalid final output mapping.")
     if target.type == "choice":
         child_labels, root_labels = set(child.criteria), set(target.criteria)
         if candidate.distribution_scope == "branch_conditional":
             labels = candidate.label_map or {}
             if set(labels) != child_labels or not set(labels.values()) <= root_labels or len(set(labels.values())) != len(labels):
-                _fail(scope, output, "invalid branch label map")
+                _fail(scope, output, "invalid branch label map",
+                      (*path, "label_map"), "Invalid branch label map.")
         elif child_labels != root_labels or candidate.label_map is not None:
-            _fail(scope, output, "full Choice labels must equal the public contract")
+            _fail(scope, output, "full Choice labels must equal the public contract",
+                  path, "Invalid final output mapping.")
     elif candidate.label_map is not None or candidate.distribution_scope != "full_contract":
-        _fail(scope, output, "non-Choice output cannot have branch label mapping")
+        _fail(scope, output, "non-Choice output cannot have branch label mapping",
+              path, "Invalid final output mapping.")
     if target.type == "score" and len(child.criteria) != len(target.criteria):
-        _fail(scope, output, "Score scale length differs from public contract")
+        _fail(scope, output, "Score scale length differs from public contract",
+              path, "Invalid final output mapping.")
 
 
 def _validate_graph(graph: Graph, source: HierarchySource, scope: str) -> tuple[str, ...]:
@@ -278,71 +318,92 @@ def _validate_graph(graph: Graph, source: HierarchySource, scope: str) -> tuple[
                       else source.definitions[stage.definition].outputs)
                for name, stage in stages.items()}
     dependencies: dict[str, set[str]] = {}
-    for name, stage in stages.items():
+    base = ("graph",) if scope == "root" else ("definitions", scope)
+    for index, (name, stage) in enumerate(stages.items()):
+        path = (*base, "stages", index)
         if isinstance(stage, LeafStage):
             if stage.program.model != source.source.model:
-                _fail(scope, name, "target model drift")
+                _fail(scope, name, "target model drift", (*path, "program", "model"), "Target model drift.")
             ports = stage.program.state
         else:
             ports = source.definitions[stage.definition].inputs
         if not set(stage.inputs) <= set(ports) or any(
             field.required and port not in stage.inputs for port, field in ports.items()
         ):
-            _fail(scope, name, "stage input contract mismatch")
+            _fail(scope, name, "stage input contract mismatch",
+                  (*path, "inputs"), "Stage input contract mismatch.")
         deps = set(stage.after)
         if name in deps:
-            _fail(scope, name, "self-cycle in after edge")
-        _condition(stage.when, graph.inputs, outputs, scope, name)
+            _fail(scope, name, "self-cycle in after edge", (*path, "after"), "Self-cycle in after edge.")
+        _condition(stage.when, graph.inputs, outputs, scope, name, path)
         for port, ref in stage.inputs.items():
-            actual, optional, _ = _ref_info(ref, graph.inputs, outputs, scope, name)
+            site = (*path, "inputs", port)
+            actual, optional, _ = _ref_info(ref, graph.inputs, outputs, scope, name, site)
             if not _compatible(actual, ports[port].type):
-                _fail(scope, name, f"input type mismatch on {port}: {actual} to {ports[port].type}")
+                _fail(scope, name, f"input type mismatch on {port}: {actual} to {ports[port].type}",
+                      site, "Input type mismatch.")
             if optional and ports[port].required and ref.default is None:
-                _fail(scope, name, f"optional value cannot feed required input {port}")
+                _fail(scope, name, f"optional value cannot feed required input {port}",
+                      site, "Optional value cannot feed a required input.")
             if ref.default is not None:
                 if ports[port].required:
-                    _fail(scope, name, f"default requires optional input {port}")
+                    _fail(scope, name, f"default requires optional input {port}",
+                          (*site, "default"), "Invalid default for this input.")
                 try:
                     project_state({port: ports[port]}, {port: ref.default})
                 except DataError as exc:
-                    _fail(scope, name, f"invalid typed default for {port}: {exc}")
+                    _fail(scope, name, f"invalid typed default for {port}: {exc}",
+                          (*site, "default"), "Invalid default for this input.")
             if isinstance(ref, StageRef):
                 deps.add(ref.stage)
                 producer = stages[ref.stage]
                 if ports[port].required and not _implies(stage.when, producer.when):
-                    _fail(scope, name, f"non-dominating predecessor {ref.stage} for {port}")
+                    _fail(scope, name, f"non-dominating predecessor {ref.stage} for {port}",
+                          site, "Required predecessor may be skipped.")
         if stage.when:
-            for predicate in stage.when.all:
+            for i, predicate in enumerate(stage.when.all):
                 if isinstance(predicate.ref, StageRef):
                     deps.add(predicate.ref.stage)
                     producer = stages[predicate.ref.stage]
                     if not _implies(stage.when, producer.when):
-                        _fail(scope, name, f"condition reads non-dominating predecessor {predicate.ref.stage}")
+                        _fail(scope, name, f"condition reads non-dominating predecessor {predicate.ref.stage}",
+                              (*path, "when", "all", i, "ref"), "Route predecessor may be skipped.")
         if not deps <= set(stages):
-            _fail(scope, name, "unknown explicit after predecessor")
+            _fail(scope, name, "unknown explicit after predecessor",
+                  (*path, "after"), "Unknown after predecessor.")
         dependencies[name] = deps
     order: list[str] = []
     pending = set(stages)
     while pending:
         ready = sorted(name for name in pending if dependencies[name] <= set(order))
         if not ready:
-            _fail(scope, ",".join(sorted(pending)), "cycle in stage dependencies")
+            # Some pending stages merely depend on the cycle. Follow blocked
+            # edges until a stage repeats to locate an actual participant.
+            current = min(pending)
+            visited = set()
+            while current not in visited:
+                visited.add(current)
+                current = min(dependencies[current] & pending)
+            _fail(scope, ",".join(sorted(pending)), "cycle in stage dependencies",
+                  (*base, "stages", list(stages).index(current), "id"), "Cycle in stage dependencies.")
         selected = ready[0]
         order.append(selected)
         pending.remove(selected)
     for output, mapping in graph.final.items():
         target = graph.outputs[output]
         seen = set()
-        for candidate in mapping.candidates:
+        path = (*base, "final", output, "candidates")
+        for index, candidate in enumerate(mapping.candidates):
             identity = (candidate.stage, candidate.decision)
             if identity in seen:
-                _fail(scope, output, "duplicate final terminal")
+                _fail(scope, output, "duplicate final terminal", (*path, index), "Duplicate final terminal.")
             seen.add(identity)
-            _validate_final(candidate, target, outputs, scope, output)
+            _validate_final(candidate, target, outputs, scope, output, (*path, index))
         for index, left in enumerate(mapping.candidates):
             for right in mapping.candidates[index + 1:]:
                 if not _disjoint(stages[left.stage].when, stages[right.stage].when):
-                    _fail(scope, output, "ambiguous overlapping final routes")
+                    _fail(scope, output, "ambiguous overlapping final routes", path,
+                          "Ambiguous overlapping final routes.")
     useful = {candidate.stage for mapping in graph.final.values() for candidate in mapping.candidates}
     pending = list(useful)
     while pending:
@@ -351,7 +412,10 @@ def _validate_graph(graph: Graph, source: HierarchySource, scope: str) -> tuple[
             useful.add(dep)
             pending.append(dep)
     if useful != set(stages):
-        _fail(scope, ",".join(sorted(set(stages) - useful)), "unreachable stage cannot affect a final output")
+        unused = sorted(set(stages) - useful)
+        _fail(scope, ",".join(unused), "unreachable stage cannot affect a final output",
+              (*base, "stages", list(stages).index(unused[0]), "id"),
+              "Unreachable stage cannot affect a final output.")
     return tuple(order)
 
 
@@ -370,7 +434,9 @@ def validate_hierarchy_source(source: HierarchySource) -> ValidationPlan:
 
     visit(source.graph)
     if used_definitions != set(source.definitions):
-        raise DataError("Unused hierarchy definitions: " + ", ".join(sorted(set(source.definitions) - used_definitions)))
+        unused = sorted(set(source.definitions) - used_definitions)
+        raise GraphError("Unused hierarchy definitions: " + ", ".join(unused),
+                         path=("definitions", unused[0]), hint="Unused hierarchy definition.")
     return ValidationPlan(order=order)
 
 
@@ -461,7 +527,10 @@ def validate_hierarchy_artifact(artifact: HierarchyArtifact) -> tuple[str, ...]:
             if ref.default is not None:
                 if ports[port].required:
                     _fail("artifact", name, f"default requires optional input {port}")
-                project_state({port: ports[port]}, {port: ref.default})
+                try:
+                    project_state({port: ports[port]}, {port: ref.default})
+                except DataError as exc:
+                    raise GraphError(str(exc), "artifact", name) from exc
             if isinstance(ref, StageRef):
                 deps.add(ref.stage)
                 producer = stages[ref.stage]

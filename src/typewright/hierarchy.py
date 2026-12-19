@@ -118,6 +118,15 @@ class SubgraphStage(StrictModel):
 Stage = Annotated[LeafStage | SubgraphStage, Field(discriminator="kind")]
 
 
+class GraphShapeError(ValueError):
+    """Preserve model-level validation messages and identify the offending field."""
+
+    def __init__(self, message: str, path: tuple[str | int, ...], *, key: bool = False):
+        super().__init__(message)
+        self.path = path
+        self.key = key
+
+
 class Graph(StrictModel):
     inputs: dict[str, StateField]
     outputs: dict[str, Decision]
@@ -128,16 +137,20 @@ class Graph(StrictModel):
     def check_names(self):
         if not self.inputs or not self.outputs or not self.stages:
             raise ValueError("Graph requires inputs, outputs, and stages.")
-        names = [stage.id for stage in self.stages]
-        if len(names) != len(set(names)):
-            raise ValueError("Duplicate stage IDs are prohibited.")
+        names = set()
+        for index, stage in enumerate(self.stages):
+            if stage.id in names:
+                raise GraphShapeError("Duplicate stage IDs are prohibited.", ("stages", index, "id"))
+            names.add(stage.id)
         if any(not ID.fullmatch(name) for name in names):
             raise ValueError("Stage IDs must be lowercase snake_case.")
         if set(self.final) != set(self.outputs):
-            raise ValueError("Every graph output needs exactly one final mapping.")
-        for name in (*self.inputs, *self.outputs):
-            if not ID.fullmatch(name):
-                raise ValueError("Graph port IDs must be lowercase snake_case.")
+            raise GraphShapeError("Every graph output needs exactly one final mapping.", ("final",))
+        for field, ports in (("inputs", self.inputs), ("outputs", self.outputs)):
+            for name in ports:
+                if not ID.fullmatch(name):
+                    raise GraphShapeError("Graph port IDs must be lowercase snake_case.",
+                                          (field, name), key=True)
         return self
 
 
@@ -156,24 +169,29 @@ class HierarchySource(StrictModel):
 
     @model_validator(mode="after")
     def check_root(self):
-        if self.graph.inputs != self.source.state or self.graph.outputs != self.source.decisions:
-            raise ValueError("Root graph interface must equal the source contract.")
-        if any(name == "root" or not ID.fullmatch(name) for name in self.definitions):
-            raise ValueError("Definition IDs must be lowercase snake_case and cannot use reserved root.")
+        for field, contract in (("inputs", self.source.state), ("outputs", self.source.decisions)):
+            if getattr(self.graph, field) != contract:
+                raise GraphShapeError("Root graph interface must equal the source contract.", ("graph", field))
+        for name in self.definitions:
+            if name == "root" or not ID.fullmatch(name):
+                raise GraphShapeError("Definition IDs must be lowercase snake_case and cannot use reserved root.",
+                                      ("definitions", name), key=True)
 
         checked_depth: dict[str, int] = {}
 
         def check_definitions(graph: Graph, active: tuple[str, ...]) -> None:
-            for stage in graph.stages:
+            base = ("definitions", active[-1]) if active else ("graph",)
+            for index, stage in enumerate(graph.stages):
                 if not isinstance(stage, SubgraphStage):
                     continue
+                path = (*base, "stages", index, "definition")
                 if stage.definition in active:
-                    raise ValueError("Recursive hierarchy definition.")
+                    raise GraphShapeError("Recursive hierarchy definition.", path)
                 child = self.definitions.get(stage.definition)
                 if child is None:
-                    raise ValueError(f"Missing local definition: {stage.definition}")
+                    raise GraphShapeError(f"Missing local definition: {stage.definition}", path)
                 if len(active) + 1 > self.limits.max_depth:
-                    raise ValueError("Hierarchy depth limit exceeded.")
+                    raise GraphShapeError("Hierarchy depth limit exceeded.", path)
                 if checked_depth.get(stage.definition, -1) >= len(active) + 1:
                     continue
                 check_definitions(child, (*active, stage.definition))
@@ -259,7 +277,8 @@ class HierarchyArtifact(StrictModel):
         if not ids or len(export_ids) != len(set(export_ids)) or set(ids) & set(export_ids):
             raise ValueError("Expanded node and export IDs must be distinct and nonempty.")
         if len(ids) + len(export_ids) > self.limits.max_expanded_nodes:
-            raise ValueError("Expanded stage count exceeds the artifact limit.")
+            raise GraphShapeError("Expanded stage count exceeds the artifact limit.",
+                                  ("limits", "max_expanded_nodes"))
         if len(ids) > self.limits.max_native_calls_per_example:
             raise ValueError("Expanded native calls exceed the artifact limit.")
         if any(node.program.model != self.source.model for node in self.nodes):
@@ -394,7 +413,7 @@ def load_artifact(path: str | Path) -> Program | HierarchyArtifact:
 
 def lower_hierarchy(source: HierarchySource) -> HierarchyArtifact:
     """Embed local definitions as bounded, qualified leaf instances."""
-    from .hierarchy_validation import validate_hierarchy_source
+    from .hierarchy_validation import GraphError, validate_hierarchy_source
 
     plan = validate_hierarchy_source(source)
     nodes: list[LoweredNode] = []
@@ -427,7 +446,8 @@ def lower_hierarchy(source: HierarchySource) -> HierarchyArtifact:
             stage = stages[stage_id]
             qualified = f"{prefix}{stage.id}"
             if len(nodes) + len(exports) >= limits.max_expanded_nodes:
-                raise DataError("Expanded node limit exceeded.")
+                raise GraphError("Expanded node limit exceeded.", path=("limits", "max_expanded_nodes"),
+                                 hint="Expanded node limit exceeded.")
             inputs = {name: rebase_ref(ref) for name, ref in stage.inputs.items()}
             if isinstance(stage, LeafStage):
                 if stage.program.model != source.source.model:
@@ -446,7 +466,9 @@ def lower_hierarchy(source: HierarchySource) -> HierarchyArtifact:
                 if child is None:
                     raise DataError(f"Missing local definition: {stage.definition}")
                 if set(inputs) != set(child.inputs):
-                    raise DataError("Subgraph invocation input ports differ from definition.")
+                    raise GraphError("Subgraph invocation input ports differ from definition.",
+                                     scope=stack[-1] if stack else "root", stage=stage.id,
+                                     hint="Subgraph invocation input ports differ from definition.")
                 expand(child, f"{qualified}/", (*stack, stage.definition), inputs)
                 exports.append(LoweredExport(
                     id=qualified, input_contracts=child.inputs, output_contracts=child.outputs, outputs={
@@ -459,7 +481,8 @@ def lower_hierarchy(source: HierarchySource) -> HierarchyArtifact:
                     after=[f"{prefix}{name}" for name in stage.after], on_review=stage.on_review,
                 ))
         if len(nodes) > limits.max_native_calls_per_example:
-            raise DataError("Expanded native call limit exceeded.")
+            raise GraphError("Expanded native call limit exceeded.", path=("limits", "max_native_calls_per_example"),
+                             hint="Expanded native call limit exceeded.")
 
     expand(source.graph, "", (), {})
     artifact = HierarchyArtifact(

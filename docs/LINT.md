@@ -55,8 +55,8 @@ severity remain distinct from the process exit code.
 | S006 | error | Wrapped · `assert_disjoint` isolates nonempty groups between splits | same group in train and test | group confined to train |
 | S007 | info | New · identify extra state keys dropped by projection | extra state key | declared keys only |
 | S008 | warning | New · flag calibration below `--min-calibration-samples` (default 10) | nine rows at default | ten rows at default |
-| H001 | error | Wrapped · `HierarchySource` enforces the v1 graph schema | invalid stage kind | typed leaf |
-| H002 | error | Wrapped · `validate_hierarchy_source` and `lower_hierarchy` enforce references, types, routes, acyclicity, use, final coverage, model and expansion limits | `invalid_cycle.json`, `invalid_incomplete.json` or `invalid_unbound.json` | support graph |
+| H001 | error | Wrapped · `HierarchySource` enforces the v1 graph schema | invalid stage kind or `invalid_incomplete.json` | typed leaf |
+| H002 | error | Wrapped · `validate_hierarchy_source` and `lower_hierarchy` enforce references, types, routes, acyclicity, use, final coverage, model and expansion limits | `invalid_cycle.json` or `invalid_unbound.json` | support graph |
 | H003 | error | Wrapped · `read_hierarchy_jsonl` and `validate_hierarchy_compile_inputs` enforce graph data and projection isolation | unknown annotation target or repeated static projection across splits | support graph splits |
 | A001 | error | Wrapped · `load_artifact` verifies envelope, checksum and typed payload | tampered program | intact envelope |
 | A002 | error | Wrapped · `assert_contract` protects the associated flat declaration | changed model after freezing | matching declaration |
