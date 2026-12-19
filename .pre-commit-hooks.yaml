@@ -1,0 +1,7 @@
+- id: typewright-lint
+  name: Lint TypeWright project
+  description: Validate the whole project offline, including related inputs and splits.
+  entry: typewright lint
+  language: python
+  pass_filenames: false
+  always_run: true
