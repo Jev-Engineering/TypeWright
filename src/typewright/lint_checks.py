@@ -3,7 +3,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from .lint_positions import Positions
+from .lint_positions import Point, Positions
 from .lint_report import Finding, Severity, Split
 
 LEVELS: tuple[Severity, ...] = ("info", "warning", "error")
@@ -22,16 +22,20 @@ def finding(file: Path, rule: str, message: str, at: tuple[int, int] = (1, 1),
                    message=message, split=split)
 
 
+def validation_detail(positions: Positions, path: tuple, kind: str) -> tuple[str, Point]:
+    """Map a Pydantic error to a safe message and source coordinates."""
+    message = {
+        "extra_forbidden": "Unknown field.",
+        "missing": "Required field missing.",
+        "literal_error": "Unsupported option.",
+    }.get(kind, "Invalid field or document shape.")
+    return message, positions.at(path, key=kind == "extra_forbidden")
+
+
 def validation_errors(file: Path, rule: str, error: ValidationError, positions: Positions,
                       *, split: Split | None = None, skipped: str = "") -> list[Finding]:
     results = []
     for detail in error.errors(include_input=False, include_context=False, include_url=False):
-        kind = detail["type"]
-        at = positions.at(detail["loc"], key=kind == "extra_forbidden")
-        message = {
-            "extra_forbidden": "Unknown field.",
-            "missing": "Required field missing.",
-            "literal_error": "Unsupported option.",
-        }.get(kind, "Invalid field or document shape.")
+        message, at = validation_detail(positions, detail["loc"], detail["type"])
         results.append(finding(file, rule, message + skipped, at, split=split))
     return results
