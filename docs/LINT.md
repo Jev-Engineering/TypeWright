@@ -107,7 +107,9 @@ outside the project for repeated CI runs.
 Report one finding per independently detectable problem. Continue across
 rows and files. When an authority must stop early, name the checks skipped
 in the diagnostic message. A missing field points to its containing object.
-Use the offending key, value, stage, route or reference otherwise. Positions
+Use the offending key, value, stage, route or reference otherwise. A finding
+on a YAML alias points to the alias itself. Findings on fields inside an
+aliased collection point to those fields in the original definition. Positions
 are one-based lines and Unicode code-point columns, ignoring an initial BOM.
 Use 1:1 for a file-wide problem. Preserve JSONL physical lines including blanks.
 

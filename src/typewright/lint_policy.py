@@ -43,7 +43,7 @@ def _directives(text: str) -> Iterator[tuple[int, str]]:
             match = _COMMENT.match(text, offset)
             if match:
                 yield mark.line + 1, match.group(1).strip()
-    except yaml.YAMLError:
+    except (yaml.YAMLError, ValueError, OverflowError):
         # The document loader owns syntax diagnostics.
         return
 
