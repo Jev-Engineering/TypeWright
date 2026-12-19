@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import copy
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 import math
 from pathlib import Path
@@ -9,10 +10,10 @@ from typing import Any, Literal
 
 from pydantic import Field
 
-from .data import Example, assert_disjoint, dataset_hash, validate_example
+from .data import MAX_LINE_LENGTH, Example, assert_disjoint, dataset_hash, iter_jsonl
 from .errors import DataError
 from .hierarchy import HierarchyArtifact, LoweredNode, RootRef
-from .io import fingerprint, json_loads
+from .io import fingerprint
 from .models import StrictModel, project_state
 
 
@@ -37,20 +38,17 @@ def read_hierarchy_jsonl(path: str | Path, artifact: HierarchyArtifact) -> list[
     """Read optional human stage labels separately from final gold labels."""
     rows = []
     nodes = {node.id: node for node in artifact.nodes}
-    with Path(path).open(encoding="utf-8-sig") as stream:
-        for line_number, line in enumerate(stream, 1):
-            if not line.strip():
-                continue
-            if len(line) > 1_000_000:
-                raise DataError(f"Hierarchy JSONL line {line_number} exceeds the 1 MB limit.")
-            try:
-                row = HierarchyExample.model_validate(json_loads(line))
-                validate_example(row, artifact.source)
-                for annotation in row.annotations:
-                    _check_annotation(annotation, nodes)
-            except Exception as exc:
-                raise DataError(f"Invalid hierarchy record at line {line_number} of {Path(path).name}.") from exc
-            rows.append(row)
+    for line_number, line, row in iter_jsonl(path, artifact.source, row_type=HierarchyExample):
+        if len(line) > MAX_LINE_LENGTH:
+            raise DataError(f"Hierarchy JSONL line {line_number} exceeds the 1 MB limit.")
+        try:
+            if isinstance(row, Exception):
+                raise row
+            for annotation in row.annotations:
+                _check_annotation(annotation, nodes)
+        except Exception as exc:
+            raise DataError(f"Invalid hierarchy record at line {line_number} of {Path(path).name}.") from exc
+        rows.append(row)
     if not rows:
         raise DataError(f"Empty hierarchy dataset: {Path(path).name}")
     return rows
@@ -67,11 +65,31 @@ def _check_annotation(annotation: IntermediateAnnotation, nodes: dict[str, Lower
     elif declaration.type == "noul":
         valid = type(value) is bool
     else:
-        valid = type(value) in (int, float) and math.isfinite(value) and (
-            0 <= value <= len(declaration.criteria) - 1
-        )
+        valid = (type(value) in (int, float) and 0 <= value <= len(declaration.criteria) - 1
+                 and math.isfinite(value))
     if not valid:
         raise DataError("Intermediate human annotation violates the stage decision contract.")
+
+
+def annotation_errors(row: HierarchyExample, nodes: dict[str, LoweredNode]) -> Iterator[tuple[int, DataError]]:
+    """Share validation between the fail-fast guard and positioned diagnostics."""
+    seen = set()
+    for index, annotation in enumerate(row.annotations):
+        key = (annotation.stage, annotation.decision)
+        if key in seen:
+            yield index, DataError("Duplicate human annotation for one stage decision.")
+        seen.add(key)
+        try:
+            _check_annotation(annotation, nodes)
+        except DataError as error:
+            yield index, error
+
+
+class DuplicateProjection(DataError):
+    def __init__(self, node: str, previous: tuple[str, str], current: tuple[str, str]):
+        super().__init__(f"Duplicate static stage projection for {node} in {previous[0]} and {current[0]}.")
+        self.previous = previous
+        self.current = current
 
 
 def _root_condition_may_run(node: LoweredNode, root: dict[str, Any]) -> bool:
@@ -131,13 +149,8 @@ class HierarchySplitGuard:
         for split, rows in self.splits.items():
             for row in rows:
                 if isinstance(row, HierarchyExample):
-                    seen_annotations = set()
-                    for annotation in row.annotations:
-                        key = (annotation.stage, annotation.decision)
-                        if key in seen_annotations:
-                            raise DataError("Duplicate human annotation for one stage decision.")
-                        seen_annotations.add(key)
-                        _check_annotation(annotation, self.nodes)
+                    for _, error in annotation_errors(row, self.nodes):
+                        raise error
                 root = project_state(artifact.source.state, row.state)
                 self.by_id[row.id] = (split, row, fingerprint(row.model_dump(mode="json")))
                 for node in artifact.nodes:
@@ -147,9 +160,7 @@ class HierarchySplitGuard:
                     digest = fingerprint(projected)
                     key = (node.id, digest)
                     if key in seen_static:
-                        other_split, _ = seen_static[key]
-                        raise DataError(f"Duplicate static stage projection for {node.id} in "
-                                        f"{other_split} and {split}.")
+                        raise DuplicateProjection(node.id, seen_static[key], (split, row.id))
                     seen_static[key] = (split, row.id)
                     self.static_inputs[(row.id, node.id)] = digest
                     if split == "train":
