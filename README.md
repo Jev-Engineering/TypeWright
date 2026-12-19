@@ -141,7 +141,7 @@ or `-Full` for optional integrations); they never run paid inference.
 
 | Extra | Installs | Needed for |
 | --- | --- | --- |
-| *(base)* | Pydantic, PyYAML | Declarations, demo, frozen runtime with the mock backend |
+| *(base)* | Pydantic, PyYAML | Declarations, offline lint, demo, frozen runtime with the mock backend |
 | `live` | TypeSafe SDK 0.7.0 | Real Jev calls |
 | `compile` | DSPy 3.4.0 with its TypeSafe extra, TypeSafe SDK 0.7.0 | Native `compile --backend typesafe` and research selection |
 | `optimize` | DSPy >=3.3.1,<3.5 (verified 3.3.1 and 3.4.0), GEPA 0.1.4 | Architect, structural search, wording optimization |
@@ -252,6 +252,7 @@ and the limits of empirical policy fitting are in
 | Command | Purpose |
 | --- | --- |
 | `typewright init my-use-case` | Create a starter with an editable spec and synthetic data. |
+| `typewright lint my-use-case` | Check the source, splits and frozen artifacts offline. |
 | `typewright draft spec.yaml --out draft.s1.json` | Create a typed template draft without model calls. |
 | `typewright compile ...` | Select architecture and wording, fit policy, freeze, then test. |
 | `typewright run artifact --state input.json` | Execute a program and return typed decisions. |
@@ -266,6 +267,29 @@ and the limits of empirical policy fitting are in
 
 Every subcommand has `--help`. The default backend is deliberately **mock**; live
 runs must opt in with `--backend typesafe`.
+
+### Check a project before compiling
+
+Run `typewright lint` on a project directory or pass a declaration and a frozen
+artifact together to check for contract drift. The base install runs these
+checks offline without a key or model calls. Only `--out` writes a report.
+
+```sh
+typewright lint examples/support_triage
+typewright lint examples/support_triage/usecase.yaml examples/compiled_demo/program.s1.json
+typewright lint examples/hierarchy/support --format json
+```
+
+The second command reports A004 because the demo is synthetic. The third
+reports S008 because the graph has fewer than ten calibration rows. Both exit
+with 0 at the default error threshold. Add `--fail-level warning` to the third
+command to get exit 1. Usage, configuration and file access failures exit 2.
+
+Text findings include the file, line, column, severity and rule ID. Use
+`--format sarif --out report.sarif` for code scanning. A clean report cannot
+establish accuracy, calibration, safety or release approval. See the
+[rule catalog and configuration](docs/LINT.md) and
+[pre-commit, GitHub Actions and editor setup](docs/LINT_INTEGRATIONS.md).
 
 ## Using real providers
 

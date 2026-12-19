@@ -1,39 +1,48 @@
 # Offline project lint v1
 
-This is the implementation contract for [epic #115](https://github.com/Jev-Engineering/TypeWright/issues/115).
-The command and individual rule families land separately. A clean report
-establishes neither accuracy nor calibration, safety, measurement or release approval.
+`typewright lint` checks declarations, hierarchy sources, data splits and frozen
+artifacts before you compile or run a program. It uses the base install and
+makes no model or network calls. A clean report cannot establish accuracy,
+calibration, safety or release approval. Lint never changes a program's
+measurement status.
 
 ## Invocation and discovery
 
-Use the existing CLI, `typewright lint`. One command keeps discovery and flags
-consistent with compile. There is no separate `jevlint` installation.
+Run these examples from the repository root. For pre-commit, GitHub Actions
+and editor settings, see [lint integrations](LINT_INTEGRATIONS.md).
 
 ```sh
 typewright lint examples/support_triage
 typewright lint examples/file_organizer.yaml
 typewright lint examples/hierarchy/support --format sarif --out report.sarif
 typewright lint examples/support_triage/usecase.yaml examples/compiled_demo/program.s1.json
-typewright lint usecase.yaml --train train.jsonl --validation validation.jsonl \
-  --calibration calibration.jsonl --test test.jsonl --min-calibration-samples 10
+typewright lint examples/support_triage/usecase.yaml \
+  --train examples/support_triage/train.jsonl --validation examples/support_triage/validation.jsonl \
+  --calibration examples/support_triage/calibration.jsonl --test examples/support_triage/test.jsonl \
+  --min-calibration-samples 10
 ```
 
-- Supply a project directory (default `.`) or explicit file paths. A directory
-  discovers one primary `source.json` (hierarchy), `usecase.yaml`, `usecase.yml`,
-  `usecase.json` or `flat_source.json`. Prefer the graph over its flat baseline.
-  Look for the four named JSONL splits beside that source, `*.s1.json` artifacts
-  and project hygiene inputs in the same directory. Discovery is nonrecursive.
-- An explicit YAML/JSON source checks only that source unless accompanied by
-  artifacts or split flags. Use one source per invocation to make associations
-  unambiguous. Detect graphs by the `systemone-hierarchy-source/v1` format.
-  Allow standalone artifacts and `.env` for independent checks. Compare flat
-  artifacts only when a flat declaration is available.
-- If any split is supplied or discovered, require all four and a source. Never
-  infer missing rows. A directory with no recognized inputs, ambiguous primary
-  sources, incomplete split arguments or invalid options is a usage error.
-- Base Python install with Pydantic and PyYAML only. No optional SDK, DSPy or
-  GEPA imports, model calls, network, caches or writes except the requested
-  `--out FILE`. Default output goes to stdout.
+- **Project directory** (default `.`). Lint looks for one primary source named
+  `source.json`, `usecase.yaml`, `usecase.yml`, `usecase.json` or `flat_source.json`.
+  If both `source.json` and `flat_source.json` exist, it uses `source.json`.
+  It checks `*.s1.json` artifacts and scans project files for likely credentials.
+  Discovery is nonrecursive.
+- **Explicit files**. Pass at most one YAML or JSON source, plus any `*.s1.json`
+  artifacts to check. Lint recognizes graphs by the
+  `systemone-hierarchy-source/v1` format. It compares flat artifacts with a
+  supplied flat declaration. You can also check an artifact or `.env` alone.
+- **Data splits**. Directory discovery looks for `train.jsonl`, `validation.jsonl`,
+  `calibration.jsonl` and `test.jsonl`. Explicit split flags override individual
+  paths. With a source file instead of a directory, pass all four flags to
+  check the splits. Any split check requires a source and all four files.
+  The minimum calibration count must be a positive integer.
+- **Output**. Lint prints text to stdout by default. Use `--out FILE` to write
+  the report instead. The base installation needs only Pydantic and PyYAML.
+  Lint does not import the TypeSafe SDK, DSPy or GEPA.
+
+An empty directory, ambiguous primary sources, missing split files or invalid
+options produce a usage error. For a source with a custom filename, pass the
+file explicitly to run declaration or graph checks.
 
 ## Catalog
 
@@ -81,9 +90,9 @@ It does not read the process environment or follow discovered symlinks.
 This is a heuristic. Malformed documents, oversize rows, unusual key names
 and credentials embedded in ordinary text can escape detection.
 
-Use obviously fake fixtures. Empty or null settings, variable references
-(`$NAME` or `${NAME}`) and the following exact case-insensitive placeholders
-are exempt after trimming whitespace: `fake`, `dummy`, `placeholder`, `changeme`,
+Use obviously fake fixtures. P001 ignores empty or null settings and variable
+references (`$NAME` or `${NAME}`). After trimming whitespace it also ignores
+exact case-insensitive matches for `fake`, `dummy`, `placeholder`, `changeme`,
 `fake-test-key`, `fake-test-key-not-real`, `test-key-not-real`, and
 `obviously-fake-offline-fixture`. Other values containing these words are
 still checked. P001 reports the location without the key or value.
@@ -102,12 +111,11 @@ Use the offending key, value, stage, route or reference otherwise. Positions
 are one-based lines and Unicode code-point columns, ignoring an initial BOM.
 Use 1:1 for a file-wide problem. Preserve JSONL physical lines including blanks.
 
-File paths, coordinates, rule IDs, splits, safe field paths and example IDs
-are sufficient context. Never emit state values, gold labels, group IDs,
-secrets, source excerpts, suppression reasons or raw exception text. Resolve
-Pydantic locations internally. Use fixed safe wording even when a validator's
-message, dynamic key or parser error contains input. Apply this to stderr,
-all renderers and related locations as well.
+Findings contain file paths, coordinates, rule IDs, severities, fixed messages
+and, where applicable, split names and related locations. Lint uses Pydantic
+locations internally. It omits state values, gold labels, group IDs, secrets,
+source excerpts, suppression reasons and raw exception text in all formats.
+Keep sensitive information out of filenames if you plan to share reports.
 
 ## Policy
 
@@ -145,10 +153,10 @@ cannot change compilation, turn an unreadable input into success or alter data.
 ## Output contract
 
 Default `--format text` uses `file:line:column: severity rule message` with
-related locations following the primary. Use deterministic ordering by file,
+related locations following the primary. Reports sort findings by file,
 position and rule. `--format json` conforms to
-[lint-findings.schema.json](../schemas/lint-findings.schema.json). Example
-with an unpinned model, a synthetic artifact and a reused example ID:
+[lint-findings.schema.json](../schemas/lint-findings.schema.json). This
+example shows an unpinned model, a synthetic artifact and a reused example ID.
 
 ```json
 {
