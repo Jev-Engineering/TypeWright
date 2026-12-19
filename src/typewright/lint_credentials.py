@@ -7,7 +7,7 @@ import yaml
 
 from .data import MAX_LINE_LENGTH
 from .lint_checks import finding
-from .lint_positions import Positions
+from .lint_positions import MarkedLoader, Positions
 from .lint_report import Finding
 
 _NAME = re.compile(r"(?:^|[_-])(?:api[_-]?key|(?:access|auth)[_-]?token|client[_-]?secret|"
@@ -48,14 +48,15 @@ def _yaml_settings(text: str):
     # Compose nodes only. Mapping marks identify nested assignments, even repeated
     # keys, without constructing Python objects or accepting the input as valid.
     try:
-        for root in yaml.compose_all(text, Loader=yaml.SafeLoader):
+        for root in yaml.compose_all(text, Loader=MarkedLoader):
             pending = [root]
             seen = set()
             while pending:
                 node = pending.pop()
-                if node in seen:
+                # Aliases share the anchored collection's children.
+                if isinstance(node, yaml.ScalarNode) or id(node.value) in seen:
                     continue
-                seen.add(node)
+                seen.add(id(node.value))
                 if isinstance(node, yaml.SequenceNode):
                     pending.extend(node.value)
                 elif isinstance(node, yaml.MappingNode):
@@ -67,7 +68,7 @@ def _yaml_settings(text: str):
                                 yield mark.line + 1, mark.column + 1
                         else:
                             pending.append(value)
-    except (yaml.YAMLError, RecursionError, ValueError):
+    except (yaml.YAMLError, RecursionError, ValueError, OverflowError):
         # Syntax errors belong to the corresponding source, artifact or split reader.
         return
 

@@ -1,6 +1,7 @@
 """Best-effort source coordinates. Only the existing loaders decide validity."""
 from __future__ import annotations
 
+from copy import copy
 import json
 import math
 import re
@@ -11,6 +12,18 @@ Path = tuple[str | int, ...]
 Point = tuple[int, int]
 _SPACE = re.compile(r"[ \n\r\t]*")
 _JSON_SCALARS = {"tag:yaml.org,2002:" + kind for kind in ("str", "int", "float", "null", "bool")}
+
+
+class MarkedLoader(pyyaml.SafeLoader):
+    """Keep each alias token's own marks while sharing the anchored contents."""
+
+    def compose_node(self, parent, index):
+        event = self.peek_event()
+        node = super().compose_node(parent, index)
+        if isinstance(event, pyyaml.AliasEvent):
+            node = copy(node)
+            node.start_mark, node.end_mark = event.start_mark, event.end_mark
+        return node
 
 
 class Positions:
@@ -40,9 +53,10 @@ class Positions:
         """Resolve a field or Pydantic location, falling back to its container."""
         current: Path = ()
         for part in path:
-            candidate = (*current, part)
+            # Follow an alias only when looking up its children.
+            candidate = (*self._aliases.get(current, current), part)
             if candidate in self._values:
-                current = self._aliases.get(candidate, candidate)
+                current = candidate
             # Pydantic inserts synthetic union branches between field names.
             elif not (isinstance(part, str) and (part in ("leaf", "subgraph", "RootRef", "StageRef")
                                                 or part.startswith(("dict[", "list[")))):
@@ -87,10 +101,13 @@ class Positions:
         def visit(path, node):
             self.error = point(node.start_mark)
             self._record(path, self.error)
-            if node in seen:  # Shared aliases, including recursive anchors.
-                self._aliases[path] = seen[node]
-                return
-            seen[node] = path
+            if isinstance(node, (pyyaml.MappingNode, pyyaml.SequenceNode)):
+                # Shallow copies of a collection share a single list of children.
+                identity = id(node.value)
+                if identity in seen:  # Includes recursive anchors.
+                    self._aliases[path] = seen[identity]
+                    return
+                seen[identity] = path
             if isinstance(node, pyyaml.MappingNode) and node.tag == "tag:yaml.org,2002:map":
                 for key, value in node.value:
                     self.error = point(key.start_mark)
@@ -118,13 +135,18 @@ class Positions:
                 raise ValueError
 
         try:
-            loader = pyyaml.SafeLoader(text)
+            loader = MarkedLoader(text)
         except pyyaml.reader.ReaderError as exc:
             self.error = (self._offset + text.count("\n", 0, exc.position) + 1,
                           exc.position - text.rfind("\n", 0, exc.position))
             return
         try:
-            root = loader.get_single_node()
+            try:
+                root = loader.get_single_node()
+            except (ValueError, OverflowError):
+                # PyYAML can raise directly from chr() on out-of-range escapes.
+                self.error = point(loader.get_mark())
+                return
             if root:
                 visit((), root)
                 self.error = self.at()

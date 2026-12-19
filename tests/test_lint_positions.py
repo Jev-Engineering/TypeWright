@@ -56,8 +56,17 @@ def test_yaml_marks_aliases_and_missing_fields():
     assert positions.at(("a", "b")) == (2, 6)
     assert positions.at(("a", "b", 1)) == (2, 10)
     assert positions.at(("c", "b", 1)) == (2, 10)
+    assert positions.at(("c",)) == (3, 4)
     assert positions.at(("c",), key=True) == (3, 1)
     assert positions.at(("a", "b", 2)) == positions.at(("a", "b"))
+
+
+def test_yaml_scalar_aliases_have_distinct_key_value_and_item_marks():
+    positions = Positions("name: &n demo\n*n: *n\nitems: [*n, *n]\n", yaml=True)
+    assert positions.at(("demo",), key=True) == (2, 1)
+    assert positions.at(("demo",)) == (2, 5)
+    assert positions.at(("items", 0)) == (3, 9)
+    assert positions.at(("items", 1)) == (3, 13)
 
 
 @pytest.mark.parametrize("text, expected", [

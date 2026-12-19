@@ -110,6 +110,41 @@ def test_malformed_yaml_produces_safe_report(tmp_path, capsys, text):
     assert json.loads(capsys.readouterr().out)["findings"][0]["rule"] == "D001"
 
 
+@pytest.mark.parametrize("escape", [r"\U00110000", r"\UFFFFFFFF"])
+@pytest.mark.parametrize("comment", ["", "  # typewright: ignore D003 -- test fixture"])
+def test_invalid_yaml_escape_is_a_positioned_document_error(tmp_path, capsys, escape, comment):
+    file = tmp_path / "bad.yaml"
+    file.write_text(f'name: private_marker\nb: "{escape}"{comment}\n')
+    assert main(["lint", str(file), "--format", "json"]) == 1
+    captured = capsys.readouterr()
+    assert "private_marker" not in captured.out + captured.err
+    error, = LintReport.model_validate_json(captured.out).findings
+    assert (error.rule, error.line, error.column) == ("D001", 2, 7)
+
+
+def test_yaml_alias_suppression_applies_at_the_use_site(tmp_path, capsys):
+    file = tmp_path / "usecase.yaml"
+    text = ("name: &name jev-latest\nmodel: *name\nstate: {item: {}}\n"
+            "decisions: {label: {type: noul, goal: Decide}}\n")
+    directive = "  # typewright: ignore D003 -- test fixture"
+    file.write_text(text.replace("jev-latest", "jev-latest" + directive))
+    assert main(["lint", str(file), "--format", "json"]) == 1
+    error, = LintReport.model_validate_json(capsys.readouterr().out).findings
+    assert (error.rule, error.line, error.column) == ("D003", 2, 8)
+    file.write_text(text.replace("*name", "*name" + directive))
+    assert main(["lint", str(file)]) == 0
+
+
+def test_yaml_credential_alias_reports_the_setting_line(tmp_path, capsys):
+    file = tmp_path / "settings.yaml"
+    file.write_text("value: &setting private_marker\napi_key: *setting\n")
+    assert main(["lint", str(tmp_path), "--format", "json"]) == 1
+    captured = capsys.readouterr()
+    assert "private_marker" not in captured.out + captured.err
+    error, = LintReport.model_validate_json(captured.out).findings
+    assert (error.rule, error.line, error.column) == ("P001", 2, 10)
+
+
 @pytest.mark.parametrize("option", ["--format", "--fail-level", "--min-calibration-samples", "--unknown"])
 def test_invalid_lint_arguments_are_private(capsys, option):
     with pytest.raises(SystemExit) as exc:
