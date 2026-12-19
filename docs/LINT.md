@@ -71,6 +71,28 @@ Shared split checks apply to graph inputs too. S004–S006 report the offending
 row and the other row as a related location, even across files. Never rely on
 mock scores, rewrite provenance or relax a loader to clear a finding.
 
+## Project hygiene and output files
+
+P001 looks for literal scalar assignments under names such as `TYPESAFE_API_KEY`,
+`access_token`, `auth_token`, `client_secret`, `secret_key`, `private_key` and
+`password`. Matching ignores case and accepts provider prefixes. Directory
+discovery checks visible YAML, JSON and JSONL files and `.env` at the top level.
+It does not read the process environment or follow discovered symlinks.
+This is a heuristic. Malformed documents, oversize rows, unusual key names
+and credentials embedded in ordinary text can escape detection.
+
+Use obviously fake fixtures. Empty or null settings, variable references
+(`$NAME` or `${NAME}`) and the following exact case-insensitive placeholders
+are exempt after trimming whitespace: `fake`, `dummy`, `placeholder`, `changeme`,
+`fake-test-key`, `fake-test-key-not-real`, `test-key-not-real`, and
+`obviously-fake-offline-fixture`. Other values containing these words are
+still checked. P001 reports the location without the key or value.
+
+Keep `--out` separate from inputs and configuration. Discovered input files
+cannot be overwritten. A previous JSON lint report at the output path can
+be refreshed after its schema is verified. Prefer an output directory
+outside the project for repeated CI runs.
+
 ## Privacy, positions and completeness
 
 Report one finding per independently detectable problem. Continue across
