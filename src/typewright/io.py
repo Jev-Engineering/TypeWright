@@ -8,6 +8,8 @@ from typing import Any
 
 from .errors import DataError
 
+MAX_DOCUMENT_BYTES = 8_000_000
+
 
 def canonical(value: Any) -> str:
     return json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
@@ -19,9 +21,17 @@ def fingerprint(value: Any) -> str:
 
 def load_document(path: str | Path) -> dict[str, Any]:
     path = Path(path)
-    if path.stat().st_size > 8_000_000:
+    return parse_document(path, read_document_text(path))
+
+
+def read_document_text(path: Path) -> str:
+    if path.stat().st_size > MAX_DOCUMENT_BYTES:
         raise DataError(f"Document exceeds the 8 MB safety limit: {path.name}")
-    text = path.read_text(encoding="utf-8-sig")
+    return path.read_text(encoding="utf-8-sig")
+
+
+def parse_document(path: Path, text: str) -> dict[str, Any]:
+    """Validate the same text used to index locations and suppressions."""
     if path.suffix.lower() in {".yaml", ".yml"}:
         import yaml
         # SafeLoader does not execute Python objects. Duplicate keys are rejected.

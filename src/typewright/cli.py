@@ -90,10 +90,25 @@ def ensure_new_output(directory: Path):
     directory.mkdir(parents=True, exist_ok=True)
 
 
-def build_parser():
-    parser = argparse.ArgumentParser(prog="typewright", description="Declare, optimize, and run typed Jev use cases.")
+class _LintParser(argparse.ArgumentParser):
+    def error(self, message):
+        # argparse includes invalid option values, even for unknown trailing arguments.
+        self.exit(2, "typewright lint: invalid arguments. See typewright lint --help.\n")
+
+
+def build_parser(*, private_errors=False):
+    parser_type = _LintParser if private_errors else argparse.ArgumentParser
+    parser = parser_type(prog="typewright", description="Declare, optimize, and run typed Jev use cases.")
     parser.add_argument("--version", action="version", version="typewright 0.1.0")
     sub = parser.add_subparsers(dest="command", required=True)
+    lint = sub.add_parser("lint", help="Check a project offline and report positioned diagnostics.")
+    lint.add_argument("paths", type=Path, nargs="*")
+    for name in ("train", "validation", "calibration", "test"):
+        lint.add_argument(f"--{name}", type=Path)
+    lint.add_argument("--min-calibration-samples", type=int, default=10)
+    lint.add_argument("--format", choices=("text", "json", "sarif"), default="text")
+    lint.add_argument("--fail-level", choices=("info", "warning", "error"))
+    lint.add_argument("--out", type=Path)
     init = sub.add_parser("init", help="Create an editable support-triage project and synthetic dataset.")
     init.add_argument("directory", type=Path)
     init.add_argument("--starter", choices=["flat", "hierarchy"], default="flat")
@@ -188,6 +203,9 @@ def doctor(check_optional):
 
 
 def dispatch(args):
+    if args.command == "lint":
+        from .lint import run_lint
+        return run_lint(args)
     if args.command == "init":
         init_project(args.directory, starter=args.starter)
         name = "usecase.yaml" if args.starter == "flat" else "source.json"
@@ -409,7 +427,8 @@ def dispatch(args):
 
 
 def main(argv=None):
-    args = build_parser().parse_args(argv)
+    argv = sys.argv[1:] if argv is None else list(argv)
+    args = build_parser(private_errors=argv[:1] == ["lint"]).parse_args(argv)
     try:
         return dispatch(args)
     except KeyboardInterrupt:
