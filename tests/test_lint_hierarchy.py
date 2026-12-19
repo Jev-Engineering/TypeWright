@@ -120,6 +120,32 @@ def test_annotation_errors_continue_across_rows(tmp_path, capsys):
     assert [(r["split"], r["line"]) for r in results if r["rule"] == "H003"] == [("train", 4), ("train", 6)]
 
 
+@pytest.mark.parametrize("priority,suppress,expected", [
+    (12, False, ["S008", "S002", "H003"]),
+    (12, True, ["S008", "H003"]),
+    (1, False, ["S008", "H003"]),
+])
+def test_annotation_validation_is_independent_of_gold_and_counts_for_calibration(
+        tmp_path, capsys, priority, suppress, expected):
+    rows = {s: [{"id": s, "state": {"message": s}, "expected": {"priority": 1}}] for s in SPLITS}
+    row = rows["calibration"][0]
+    row["expected"]["priority"] = priority
+    row["annotations"] = [{"stage": "private_marker", "decision": "urgent", "value": True,
+                           "annotator": "synthetic", "source": "human"}]
+    _project(tmp_path, "chain", rows)
+    if suppress:
+        (tmp_path / "pyproject.toml").write_text(
+            '[tool.typewright.lint]\nsuppress = [{rule="S002", file="calibration.jsonl", reason="fixture"}]\n')
+    assert main(["lint", str(tmp_path), "--format", "json", "--min-calibration-samples", "1"]) == 1
+    captured = capsys.readouterr()
+    assert "private_marker" not in captured.out + captured.err
+    results = json.loads(captured.out)["findings"]
+    assert [r["rule"] for r in results] == expected
+    annotation = results[-1]
+    assert (annotation["split"], annotation["line"], annotation["column"]) == (
+        "calibration", 2, json.dumps(row).index('{"stage":') + 1)
+
+
 def test_static_projection_on_distinct_root_states_reports_both_locations(tmp_path, capsys):
     rows = {s: [{"id": s, "state": {"first_note": "private_marker" if s in {"train", "test"} else s,
                                     "second_note": s},

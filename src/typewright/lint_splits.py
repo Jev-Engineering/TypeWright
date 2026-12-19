@@ -79,10 +79,11 @@ def check_splits(files: dict[Split, Path], source: UseCase, minimum: int,
             else:
                 start = len(findings)
                 digest = _check_row(result, source, split, file, positions, findings)
+                # Stage annotations can fail independently of state and final labels.
+                if on_row:
+                    on_row(split, result, positions)
                 if not any(f.severity == "error" for f in findings[start:]):
                     valid += 1
-                    if on_row:
-                        on_row(split, result, positions)
                 site = {key: positions.at((key,), key=True) for key in _COLLISIONS}
                 for field, previous, other in index.collisions(split, result, digest, site):
                     rule, message = _COLLISIONS[field]
