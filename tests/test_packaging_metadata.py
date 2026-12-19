@@ -49,10 +49,12 @@ def test_checked_in_json_schemas_match_the_models():
     from pathlib import Path
     from typewright.hierarchy import HierarchyArtifact, HierarchySource
     from typewright.models import Program, UseCase
+    from typewright.lint_report import LintReport
 
     directory = Path(__file__).resolve().parents[1] / "schemas"
     expected = {"usecase.schema.json": UseCase, "program.schema.json": Program,
                 "hierarchy-source.schema.json": HierarchySource,
+                "lint-findings.schema.json": LintReport,
                 "hierarchy-artifact.schema.json": HierarchyArtifact}
     assert {path.name for path in directory.glob("*.json")} == set(expected)
     for name, model in expected.items():
@@ -199,3 +201,14 @@ def test_manifest_sha256_matches_the_tree():
     assert not missing, f"MANIFEST.sha256 lists files that do not exist: {missing}"
     stale = [path for path, digest in entries if digest not in _checkout_sha256(ROOT / path)]
     assert not stale, f"MANIFEST.sha256 is stale for {stale}; recompute those entries with sha256sum"
+
+
+def test_documented_lint_report_matches_export(tmp_path):
+    from typewright.cli import main
+    from typewright.lint_report import LintReport
+
+    assert main(["schema", "--out", str(tmp_path)]) == 0
+    assert json.loads((tmp_path / "lint-findings.schema.json").read_text()) == LintReport.model_json_schema()
+    example = (ROOT / "docs/LINT.md").read_text(encoding="utf-8").split("```json\n")[1].split("```")[0]
+    report = LintReport.model_validate_json(example)
+    assert report.model_dump(exclude_unset=True) == json.loads(example)

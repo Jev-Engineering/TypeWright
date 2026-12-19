@@ -361,11 +361,13 @@ def dispatch(args):
         atomic_json(args.out, propose_cases(source, read_jsonl(args.data, source)))
         print(f"Review-required proposals saved: {args.out}")
     elif args.command == "schema":
+        from .lint_report import LintReport
         args.out.mkdir(parents=True, exist_ok=True)
         atomic_json(args.out / "usecase.schema.json", UseCase.model_json_schema())
         atomic_json(args.out / "program.schema.json", Program.model_json_schema())
         atomic_json(args.out / "hierarchy-source.schema.json", HierarchySource.model_json_schema())
         atomic_json(args.out / "hierarchy-artifact.schema.json", HierarchyArtifact.model_json_schema())
+        atomic_json(args.out / "lint-findings.schema.json", LintReport.model_json_schema())
         print(f"Schemas saved: {args.out}")
     elif args.command == "export-playground":
         program = load_artifact(args.artifact)
