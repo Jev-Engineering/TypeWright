@@ -6,7 +6,7 @@ import shutil
 import pytest
 
 from typewright.cli import main
-from typewright.data import assert_disjoint, read_jsonl
+from typewright.data import assert_disjoint, dataset_hash, read_jsonl
 from typewright.errors import DataError
 from typewright.lint_report import LintReport
 
@@ -116,3 +116,32 @@ def test_bad_jsonl_does_not_hide_following_rows(files, tmp_path, capsys, source,
         read_jsonl(path, source)
     assert [(f.rule, f.line) for f in lint(tmp_path, capsys) if f.split == "train"] == [
         ("S001", 1), ("S002", 2)]
+
+
+@pytest.mark.parametrize("fragment", [r'"\udc84"', r'{"private_\ud800": 1}', "1e400"])
+def test_dropped_metadata_must_be_valid_for_provenance(files, tmp_path, capsys, source, fragment):
+    # Dropped fields still enter the fingerprint of the full dataset.
+    record = row("train")
+    record["state"]["unused"] = {"nested": "replace"}
+    record["state"]["password"] = "private_synthetic_fixture"
+    line = json.dumps(record).replace('"replace"', fragment)
+    files["train"].write_text("\n" + line + "\n")
+    with pytest.raises(DataError, match="line 2"):
+        read_jsonl(files["train"], source)
+    issues = [f for f in lint(tmp_path, capsys) if f.file == str(files["train"])]
+    assert [(f.rule, f.line, f.column) for f in issues] == [
+        ("S001", 2, line.index(fragment.removeprefix("{")) + 1),
+        ("P001", 2, line.index('"private_synthetic_fixture"') + 1),
+    ]
+    assert all("private_" not in f.model_dump_json() for f in issues)
+
+
+def test_valid_surrogate_pair_preserves_fingerprint(files, tmp_path, capsys, source):
+    record = row("train")
+    record["state"]["unused"] = "\U0001f98a"
+    path = files["train"]
+    path.write_text(json.dumps(record), encoding="utf-8")
+    escaped = dataset_hash(read_jsonl(path, source))
+    assert [f.rule for f in lint(tmp_path, capsys, 0) if f.split == "train"] == ["S007"]
+    path.write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
+    assert dataset_hash(read_jsonl(path, source)) == escaped

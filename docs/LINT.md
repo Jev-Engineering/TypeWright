@@ -77,8 +77,11 @@ Use D001 for source load failures and A001 for artifact load failures,
 except that frozen graph validation inside the loader takes A003. Check
 source lowering even without splits.
 Shared split checks apply to graph inputs too. S004–S006 report the offending
-row and the other row as a related location, even across files. Never rely on
-mock scores, rewrite provenance or relax a loader to clear a finding.
+row and the other row as a related location, even across files. The compiler
+fingerprints complete rows, including fields dropped by projection. S001 covers
+unpaired Unicode surrogates and numbers that overflow to infinity anywhere
+in a JSONL record. Never rely on mock scores, rewrite provenance or relax a
+loader to clear a finding.
 
 ## Project hygiene and output files
 
