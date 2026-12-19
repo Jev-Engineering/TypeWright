@@ -217,3 +217,12 @@ def test_cycle_location_ignores_downstream_dependents(tmp_path, capsys):
     file.write_text(text)
     issue, = _lint(file, capsys)
     assert (issue["line"], issue["column"]) == Positions(text).at(("graph", "stages", 1, "id"))
+
+
+@pytest.mark.parametrize("minimum,status", [(6, 0), (7, 1)])
+def test_graph_honors_calibration_minimum(minimum, status, capsys):
+    assert main(["lint", str(EXAMPLES / "hierarchy/support"), "--format", "json",
+                 "--min-calibration-samples", str(minimum), "--fail-level", "warning"]) == status
+    warnings = [f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]
+                if f["severity"] == "warning"]
+    assert warnings == (["S008"] if status else [])

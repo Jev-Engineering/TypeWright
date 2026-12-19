@@ -61,7 +61,7 @@ def discover(args: Namespace) -> Project:
 
 
 def check_source(path: Path, policy: Policy, findings: list[Finding],
-                 splits: dict[Split, Path]) -> UseCase | HierarchySource | None:
+                 splits: dict[Split, Path], minimum: int) -> UseCase | HierarchySource | None:
     yaml = path.suffix.lower() in {".yaml", ".yml"}
     try:
         text = read_document_text(path)
@@ -78,7 +78,7 @@ def check_source(path: Path, policy: Policy, findings: list[Finding],
                                 positions.error))
         return None
     if data.get("format") == "systemone-hierarchy-source/v1":
-        return hierarchy(path, data, positions, findings, splits)
+        return hierarchy(path, data, positions, findings, splits, minimum)
     return declaration(path, data, positions, findings)
 
 
@@ -89,7 +89,8 @@ def run_lint(args: Namespace) -> int:
         project = discover(args)
         policy = Policy(project.root, RULES)
         findings: list[Finding] = []
-        source = check_source(project.source, policy, findings, project.splits) if project.source else None
+        source = (check_source(project.source, policy, findings, project.splits, args.min_calibration_samples)
+                  if project.source else None)
         if isinstance(source, UseCase) and project.splits:
             check_splits(project.splits, source, args.min_calibration_samples, findings)
         for file in project.artifacts:
