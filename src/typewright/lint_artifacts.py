@@ -4,7 +4,8 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from .errors import CandidateError, DataError
-from .hierarchy import load_artifact
+from .hierarchy import GraphShapeError, load_artifact
+from .hierarchy_validation import GraphError
 from .lint_checks import finding
 from .lint_positions import Positions
 from .lint_report import Finding
@@ -19,16 +20,19 @@ def artifact(file: Path, positions: Positions, source: UseCase | None, findings:
         raise
     except ValidationError as error:
         root = "program" if error.title == "Program" else "artifact"
-        for detail in error.errors(include_input=False, include_context=False, include_url=False):
-            point = positions.at((root, *detail["loc"]), key=detail["type"] == "extra_forbidden")
+        for detail in error.errors(include_input=False, include_url=False):
+            cause = detail.get("ctx", {}).get("error")
+            if isinstance(cause, GraphShapeError):
+                point = positions.at((root, *detail["loc"], *cause.path), key=cause.key)
+            else:
+                point = positions.at((root, *detail["loc"]), key=detail["type"] == "extra_forbidden")
             findings.append(finding(file, "A001", "Invalid artifact schema. Further artifact checks skipped.",
                                     point))
         return
     except DataError as error:
-        if str(error).startswith("artifact/"):
-            stage = str(error).split(":", 1)[0].removeprefix("artifact/")
+        if isinstance(error, GraphError):
             findings.append(finding(file, "A003", "Invalid frozen graph. Remaining graph checks skipped.",
-                                    positions.stage("artifact", stage)))
+                                    positions.stage("artifact", error.stage)))
         elif str(error).startswith(("Artifact content checksum", "Hierarchy artifact checksum")):
             findings.append(finding(file, "A001", "Checksum mismatch. Further artifact checks skipped.",
                                     positions.at(("sha256",))))
