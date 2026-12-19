@@ -2,7 +2,8 @@ from __future__ import annotations
 import math
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Any
+from typing import Any, Generic, TypeVar
+
 from pydantic import Field
 
 from .errors import DataError
@@ -22,9 +23,17 @@ class Example(StrictModel):
 
 def validate_example(example: Example, source: UseCase) -> None:
     project_state(source.state, example.state)
-    if set(example.expected) != set(source.decisions):
-        raise DataError(f"{example.id}: expected must contain every declared decision, and nothing else.")
+    for _, error in gold_errors(example, source):
+        raise error
+
+
+def gold_errors(example: Example, source: UseCase) -> Iterator[tuple[str, DataError]]:
+    """Locate each label problem while preserving the loader's first error."""
+    for key in example.expected.keys() ^ source.decisions.keys():
+        yield key, DataError(f"{example.id}: expected must contain every declared decision, and nothing else.")
     for key, decision in source.decisions.items():
+        if key not in example.expected:
+            continue
         y = example.expected[key]
         valid = False
         if decision.type == "choice":
@@ -32,13 +41,13 @@ def validate_example(example: Example, source: UseCase) -> None:
         elif decision.type == "noul":
             valid = type(y) is bool
         else:
-            valid = type(y) in (int, float) and math.isfinite(y) and 0 <= y <= len(decision.criteria) - 1
+            valid = type(y) in (int, float) and 0 <= y <= len(decision.criteria) - 1 and math.isfinite(y)
         if not valid:
-            raise DataError(f"{example.id}: invalid gold label for {key} ({decision.type}).")
+            yield key, DataError(f"{example.id}: invalid gold label for {key} ({decision.type}).")
 
 
-def iter_jsonl(path: str | Path, source: UseCase) -> Iterator[tuple[int, str, Example | Exception]]:
-    """Shared record validation for the fail-fast loader and the collecting linter."""
+def iter_records(path: str | Path, row_type: type[Example]) -> Iterator[tuple[int, str, Example | Exception]]:
+    """Read bounded JSONL records with their physical lines before semantic validation."""
     with Path(path).open(encoding="utf-8-sig") as stream:
         for line_no, line in enumerate(stream, 1):
             if not line.strip():
@@ -47,12 +56,23 @@ def iter_jsonl(path: str | Path, source: UseCase) -> Iterator[tuple[int, str, Ex
                 yield line_no, line, DataError(f"JSONL line {line_no} exceeds the 1 MB limit.")
                 continue
             try:
-                row = Example.model_validate(json_loads(line))
-                validate_example(row, source)
+                row = row_type.model_validate(json_loads(line))
             except Exception as exc:
                 yield line_no, line, exc
             else:
                 yield line_no, line, row
+
+
+def iter_jsonl(path: str | Path, source: UseCase, *,
+               row_type: type[Example] = Example) -> Iterator[tuple[int, str, Example | Exception]]:
+    for number, line, row in iter_records(path, row_type):
+        if isinstance(row, Example):
+            try:
+                validate_example(row, source)
+            except Exception as exc:
+                yield number, line, exc
+                continue
+        yield number, line, row
 
 
 def read_jsonl(path: str | Path, source: UseCase) -> list[Example]:
@@ -69,26 +89,44 @@ def read_jsonl(path: str | Path, source: UseCase) -> list[Example]:
     return rows
 
 
+_Site = TypeVar("_Site")
+
+
+class SplitIndex(Generic[_Site]):
+    """Retain the first occurrence of each identity, with optional caller metadata."""
+
+    def __init__(self):
+        self._seen: dict[str, dict[str, tuple[str, _Site]]] = {"id": {}, "state": {}, "group": {}}
+
+    def collisions(self, split: str, row: Example, digest: str | None,
+                   site: _Site) -> Iterator[tuple[str, str, _Site]]:
+        for field, value in (("id", row.id), ("state", digest), ("group", row.group)):
+            if value is None or (field == "group" and not value):
+                continue
+            seen = self._seen[field]
+            if value not in seen:
+                seen[value] = (split, site)
+            else:
+                previous, other = seen[value]
+                if field != "group" or previous != split:
+                    yield field, previous, other
+
+
 def assert_disjoint(splits: dict[str, list[Example]], source: UseCase) -> None:
     """Reject reused IDs, model-visible states, and cross-split group leakage."""
-    seen_ids, seen_states, seen_groups = {}, {}, {}
+    index = SplitIndex[None]()
     for split, examples in splits.items():
         if not examples:
             raise DataError(f"Empty split: {split}")
         for row in examples:
             validate_example(row, source)
-            if row.id in seen_ids:
-                raise DataError(f"Duplicate example ID detected in {split} and {seen_ids[row.id]}.")
-            seen_ids[row.id] = split
             digest = fingerprint(project_state(source.state, row.state))
-            if digest in seen_states:
-                raise DataError(f"Duplicate model-visible state in {split} and {seen_states[digest]}.")
-            seen_states[digest] = split
-            if row.group:
-                previous = seen_groups.get(row.group)
-                if previous is not None and previous != split:
-                    raise DataError(f"Group leakage detected between {previous} and {split}.")
-                seen_groups[row.group] = split
+            for field, previous, _ in index.collisions(split, row, digest, None):
+                if field == "id":
+                    raise DataError(f"Duplicate example ID detected in {split} and {previous}.")
+                if field == "state":
+                    raise DataError(f"Duplicate model-visible state in {split} and {previous}.")
+                raise DataError(f"Group leakage detected between {previous} and {split}.")
 
 
 def dataset_hash(rows: list[Example]) -> str:
