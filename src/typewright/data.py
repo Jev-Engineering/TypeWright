@@ -1,5 +1,6 @@
 from __future__ import annotations
 import math
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 from pydantic import Field
@@ -7,6 +8,9 @@ from pydantic import Field
 from .errors import DataError
 from .io import fingerprint, json_loads
 from .models import StrictModel, UseCase, project_state
+
+
+MAX_LINE_LENGTH = 1_000_000
 
 
 class Example(StrictModel):
@@ -33,21 +37,33 @@ def validate_example(example: Example, source: UseCase) -> None:
             raise DataError(f"{example.id}: invalid gold label for {key} ({decision.type}).")
 
 
-def read_jsonl(path: str | Path, source: UseCase) -> list[Example]:
-    rows = []
+def iter_jsonl(path: str | Path, source: UseCase) -> Iterator[tuple[int, str, Example | Exception]]:
+    """Shared record validation for the fail-fast loader and the collecting linter."""
     with Path(path).open(encoding="utf-8-sig") as stream:
         for line_no, line in enumerate(stream, 1):
             if not line.strip():
                 continue
-            if len(line) > 1_000_000:
-                raise DataError(f"JSONL line {line_no} exceeds the 1 MB limit.")
+            if len(line) > MAX_LINE_LENGTH:
+                yield line_no, line, DataError(f"JSONL line {line_no} exceeds the 1 MB limit.")
+                continue
             try:
                 row = Example.model_validate(json_loads(line))
                 validate_example(row, source)
             except Exception as exc:
-                # Avoid printing row content (potentially sensitive) in the default CLI.
-                raise DataError(f"Invalid dataset record at line {line_no} of {Path(path).name}.") from exc
-            rows.append(row)
+                yield line_no, line, exc
+            else:
+                yield line_no, line, row
+
+
+def read_jsonl(path: str | Path, source: UseCase) -> list[Example]:
+    rows = []
+    for line_no, line, row in iter_jsonl(path, source):
+        if isinstance(row, Exception):
+            if len(line) > MAX_LINE_LENGTH:
+                raise row
+            # Avoid printing row content (potentially sensitive) in the default CLI.
+            raise DataError(f"Invalid dataset record at line {line_no} of {Path(path).name}.") from row
+        rows.append(row)
     if not rows:
         raise DataError(f"Empty dataset: {Path(path).name}")
     return rows
