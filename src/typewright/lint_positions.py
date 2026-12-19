@@ -11,6 +11,7 @@ import yaml as pyyaml
 Path = tuple[str | int, ...]
 Point = tuple[int, int]
 _SPACE = re.compile(r"[ \n\r\t]*")
+_SURROGATE = re.compile(r"[\ud800-\udfff]")
 _JSON_SCALARS = {"tag:yaml.org,2002:" + kind for kind in ("str", "int", "float", "null", "bool")}
 
 
@@ -162,6 +163,7 @@ class Positions:
         decoder = json.JSONDecoder()
         line = self._offset + 1
         previous = start = 0
+        invalid = None
 
         def point(index):
             nonlocal previous, start, line
@@ -176,14 +178,21 @@ class Positions:
             self.error = point(index)
             return index
 
+        def scalar(index):
+            nonlocal invalid
+            value, end = decoder.raw_decode(text, index)
+            # Keep indexing later fields for independent checks such as P001.
+            if invalid is None and ((isinstance(value, str) and _SURROGATE.search(value))
+                                    or (isinstance(value, float) and not math.isfinite(value))):
+                invalid = self.error
+            return value, end
+
         def visit(path, index):
             index = skip(index)
             self._record(path, self.error)
             token = text[index:index + 1]
             if token not in ("{", "["):
-                value, end = decoder.raw_decode(text, index)
-                if isinstance(value, float) and not math.isfinite(value):
-                    raise ValueError
+                value, end = scalar(index)
                 self._id(path, value)
                 return end
             closing = "}" if token == "{" else "]"
@@ -195,7 +204,7 @@ class Positions:
                 if token == "{":
                     if not text.startswith('"', index):
                         raise ValueError
-                    key, index = decoder.raw_decode(text, index)
+                    key, index = scalar(index)
                     child = (*path, key)
                     if child in self._keys:
                         raise ValueError
@@ -216,6 +225,6 @@ class Positions:
 
         try:
             if skip(visit((), 0)) == len(text):
-                self.error = self.at()
+                self.error = invalid or self.at()
         except json.JSONDecodeError as exc:
             self.error = point(exc.pos)

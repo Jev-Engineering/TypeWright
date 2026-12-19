@@ -7,7 +7,7 @@ from typing import Any, Generic, TypeVar
 from pydantic import Field
 
 from .errors import DataError
-from .io import fingerprint, json_loads
+from .io import canonical, fingerprint, json_loads
 from .models import StrictModel, UseCase, project_state
 
 
@@ -56,7 +56,11 @@ def iter_records(path: str | Path, row_type: type[Example]) -> Iterator[tuple[in
                 yield line_no, line, DataError(f"JSONL line {line_no} exceeds the 1 MB limit.")
                 continue
             try:
-                row = row_type.model_validate(json_loads(line))
+                data = json_loads(line)
+                # Provenance fingerprints include even the fields dropped by projection.
+                # Reject unpaired Unicode escapes and overflowing numbers before training.
+                canonical(data).encode("utf-8")
+                row = row_type.model_validate(data)
             except Exception as exc:
                 yield line_no, line, exc
             else:
